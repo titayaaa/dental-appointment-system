@@ -122,5 +122,37 @@ describe('Lab 6 Independent UAT Regression Tests (DEF-02, DEF-06, DEF-08)', () =
       expect(resMissing.body.error).toMatch(/staffNotes/i);
       expect(txSpy).not.toHaveBeenCalled();
     });
+
+    it('TEST-LAB6-DEF08b: PATCH /api/admin/appointments/:id/status on CONFIRMED should trim whitespace staffNotes and preserve existing notes', async () => {
+      vi.spyOn(prisma.appointment, 'findUnique').mockResolvedValue({
+        id: 'apt-pending-2',
+        timeSlotId: 'slot-2',
+        status: AppointmentStatus.PENDING_REVIEW,
+        staffNotes: 'Existing clinic note',
+      } as any);
+
+      const updateSpy = vi.spyOn(prisma.appointment, 'update').mockResolvedValue({
+        id: 'apt-pending-2',
+        status: AppointmentStatus.CONFIRMED,
+        staffNotes: 'Existing clinic note',
+      } as any);
+
+      const res = await request(app)
+        .patch('/api/admin/appointments/apt-pending-2/status')
+        .set('Authorization', `Bearer ${staffToken}`)
+        .send({
+          status: AppointmentStatus.CONFIRMED,
+          staffNotes: '   ',
+        });
+
+      expect(res.status).toBe(200);
+      expect(updateSpy).toHaveBeenCalledWith({
+        where: { id: 'apt-pending-2' },
+        data: {
+          status: AppointmentStatus.CONFIRMED,
+          staffNotes: 'Existing clinic note',
+        },
+      });
+    });
   });
 });

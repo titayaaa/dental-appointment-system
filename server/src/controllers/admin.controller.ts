@@ -325,10 +325,13 @@ export async function updateAppointmentStatus(req: AuthenticatedRequest, res: Re
       return;
     }
 
+    // Sanitize staffNotes across all status transitions (DEF-08 review fix)
+    const cleanNotes = typeof staffNotes === 'string' ? staffNotes.trim() : undefined;
+
     // Handle atomic status update & slot recycle (BR-06)
     if (status === AppointmentStatus.CANCELLED_CONFLICT) {
       // DEF-08 (FR-05): Require explicit non-empty staffNotes when cancelling due to conflict
-      if (typeof staffNotes !== 'string' || !staffNotes.trim()) {
+      if (!cleanNotes) {
         res.status(400).json({
           success: false,
           error: 'Bad Request: staffNotes is required when cancelling an appointment due to conflict',
@@ -341,7 +344,7 @@ export async function updateAppointmentStatus(req: AuthenticatedRequest, res: Re
           where: { id },
           data: {
             status: AppointmentStatus.CANCELLED_CONFLICT,
-            staffNotes: staffNotes.trim(),
+            staffNotes: cleanNotes,
           },
         });
 
@@ -369,7 +372,7 @@ export async function updateAppointmentStatus(req: AuthenticatedRequest, res: Re
       where: { id },
       data: {
         status: AppointmentStatus.CONFIRMED,
-        staffNotes: staffNotes || appointment.staffNotes,
+        staffNotes: cleanNotes || appointment.staffNotes,
       },
     });
 
