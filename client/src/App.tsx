@@ -475,6 +475,14 @@ export const I18N = {
   },
 };
 
+// Local timezone helper to prevent UTC midnight date shift (DEF-04)
+export const toLocalDateStr = (d?: string | Date | null): string => {
+  if (!d) return '';
+  const dateObj = typeof d === 'string' ? new Date(d) : d;
+  if (isNaN(dateObj.getTime())) return '';
+  return dateObj.toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+};
+
 export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [lang, setLang] = useState<Language>(() => {
@@ -546,99 +554,13 @@ export default function App() {
   const [catalogSearch, setCatalogSearch] = useState<string>('');
   const [selectedServiceNotice, setSelectedServiceNotice] = useState<string | null>(null);
 
-  // Dynamic Service Catalog management for Staff
-  const [services, setServices] = useState<DentalProcedure[]>(DENTAL_SERVICES_CATALOG);
-  const [editingProcedure, setEditingProcedure] = useState<DentalProcedure | null>(null);
-  const [isAddingProcedure, setIsAddingProcedure] = useState<boolean>(false);
-  const [procFormName, setProcFormName] = useState('');
-  const [procFormNameEn, setProcFormNameEn] = useState('');
-  const [procFormCat, setProcFormCat] = useState('ทันตกรรมทั่วไป');
-  const [procFormCatEn, setProcFormCatEn] = useState('General Dentistry');
-  const [procFormPrice, setProcFormPrice] = useState('');
-  const [procFormPriceEn, setProcFormPriceEn] = useState('');
-  const [procFormDuration, setProcFormDuration] = useState(30);
-  const [procFormDesc, setProcFormDesc] = useState('');
-  const [procFormDescEn, setProcFormDescEn] = useState('');
-  const [procFormDentist, setProcFormDentist] = useState(DEFAULT_DENTISTS[0].id);
+  // Dynamic Service Catalog management for Staff (Sprint 1 Scope: Read-Only per DEF-09a)
+  const [services] = useState<DentalProcedure[]>(DENTAL_SERVICES_CATALOG);
 
   // Planner View Mode (Calendar vs List)
   const [plannerViewMode, setPlannerViewMode] = useState<'calendar' | 'list'>('calendar');
-  const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+  const tomorrowStr = toLocalDateStr(new Date(Date.now() + 86400000));
   const [calendarSelectedDate, setCalendarSelectedDate] = useState<string>(tomorrowStr);
-
-  const handleOpenEditProcedure = (proc: DentalProcedure) => {
-    setEditingProcedure(proc);
-    setIsAddingProcedure(false);
-    setProcFormName(proc.name);
-    setProcFormNameEn(proc.nameEn);
-    setProcFormCat(proc.category);
-    setProcFormCatEn(proc.categoryEn);
-    setProcFormPrice(proc.priceRange);
-    setProcFormPriceEn(proc.priceRangeEn);
-    setProcFormDuration(proc.durationMinutes);
-    setProcFormDesc(proc.description);
-    setProcFormDescEn(proc.descriptionEn);
-    setProcFormDentist(proc.recommendedDentistId);
-  };
-
-  const handleOpenAddProcedure = () => {
-    setEditingProcedure(null);
-    setIsAddingProcedure(true);
-    setProcFormName('');
-    setProcFormNameEn('');
-    setProcFormCat('ทันตกรรมทั่วไป');
-    setProcFormCatEn('General Dentistry');
-    setProcFormPrice('1,000 - 2,000 บาท');
-    setProcFormPriceEn('1,000 - 2,000 THB');
-    setProcFormDuration(30);
-    setProcFormDesc('');
-    setProcFormDescEn('');
-    setProcFormDentist(DEFAULT_DENTISTS[0].id);
-  };
-
-  const handleSaveProcedure = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!procFormName.trim()) return;
-
-    if (isAddingProcedure) {
-      const newProc: DentalProcedure = {
-        id: `proc-${Date.now()}`,
-        code: `PR-${Math.floor(Math.random() * 89) + 10}`,
-        name: procFormName,
-        nameEn: procFormNameEn || procFormName,
-        category: procFormCat,
-        categoryEn: procFormCatEn || procFormCat,
-        priceRange: procFormPrice,
-        priceRangeEn: procFormPriceEn || procFormPrice,
-        durationMinutes: Number(procFormDuration) || 30,
-        description: procFormDesc || 'ตรวจรักษาและดูแลสุขภาพช่องปากโดยทันตแพทย์ผู้เชี่ยวชาญ',
-        descriptionEn: procFormDescEn || 'Specialized dental treatment with certified clinical care.',
-        recommendedDentistId: procFormDentist,
-      };
-      setServices(prev => [newProc, ...prev]);
-    } else if (editingProcedure) {
-      setServices(prev => prev.map(p => p.id === editingProcedure.id ? {
-        ...p,
-        name: procFormName,
-        nameEn: procFormNameEn || p.nameEn,
-        category: procFormCat,
-        categoryEn: procFormCatEn || p.categoryEn,
-        priceRange: procFormPrice,
-        priceRangeEn: procFormPriceEn || p.priceRangeEn,
-        durationMinutes: Number(procFormDuration) || p.durationMinutes,
-        description: procFormDesc,
-        descriptionEn: procFormDescEn || p.descriptionEn,
-        recommendedDentistId: procFormDentist,
-      } : p));
-    }
-    setEditingProcedure(null);
-    setIsAddingProcedure(false);
-  };
-
-  const handleDeleteProcedure = (procId: string) => {
-    setServices(prev => prev.filter(p => p.id !== procId));
-    setEditingProcedure(null);
-  };
 
   // Check auth session on mount with loading gate (DEF-09)
   const [authChecking, setAuthChecking] = useState<boolean>(() => !!authStorage.getToken());
@@ -649,8 +571,8 @@ export default function App() {
     setCatalogCategory(lang === 'th' ? 'ทั้งหมด' : 'All');
   }, [lang]);
 
-  // Login form state (DEF-01: clear empty password)
-  const [email, setEmail] = useState('customer1@test.com');
+  // Login form state (DEF-01: clear empty email and password)
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
@@ -782,7 +704,7 @@ export default function App() {
 
     // Check if adminSchedules has a schedule for selectedDentist and selectedDate
     const matchingSched = adminSchedules.find((s) => {
-      const schedDateStr = (s.workDate || '').includes('T') ? s.workDate.split('T')[0] : s.workDate;
+      const schedDateStr = toLocalDateStr(s.workDate);
       return s.dentistId === selectedDentist && schedDateStr === selectedDate;
     });
 
@@ -895,12 +817,14 @@ export default function App() {
 
     const schedId = `sched-${Date.now()}`;
     const generatedSlots = generateSlotsForShift(scheduleDentist, scheduleDate, scheduleStartTime, scheduleEndTime, schedId);
+    const dentistObj = dentists.find(d => d.id === scheduleDentist) || DEFAULT_DENTISTS[0];
     const newSched = {
       id: schedId,
       dentistId: scheduleDentist,
       workDate: scheduleDate,
       startTime: `${scheduleDate}T${scheduleStartTime}:00.000Z`,
       endTime: `${scheduleDate}T${scheduleEndTime}:00.000Z`,
+      dentist: dentistObj,
       slots: generatedSlots,
     };
 
@@ -912,7 +836,7 @@ export default function App() {
         endTime: scheduleEndTime,
       });
       // DEF-05: Only update state & display success on successful API response
-      setAdminSchedules(prev => [newSched, ...prev.filter(s => !(s.dentistId === scheduleDentist && ((s.workDate || '').split('T')[0] === scheduleDate)))]);
+      setAdminSchedules(prev => [newSched, ...prev.filter(s => !(s.dentistId === scheduleDentist && (toLocalDateStr(s.workDate) === scheduleDate)))]);
       if (selectedDentist === scheduleDentist && selectedDate === scheduleDate) {
         setSlots(generatedSlots);
       }
@@ -921,7 +845,7 @@ export default function App() {
           ? `สร้างตารางเวรสำเร็จ! ระบบแตกสร้างช่วงเวลาตรวจ 30 นาทีจำนวน ${generatedSlots.length} รอบเรียบร้อยแล้ว และเชื่อมต่อสู่หน้าคนไข้ทันที`
           : `Schedule registered! Created ${generatedSlots.length} discrete 30-min slots, instantly visible in Customer Booking view.`
       );
-      loadAdminSchedules();
+      await loadAdminSchedules();
     } catch (err: any) {
       // DEF-05: Catch 400/409 errors and display explicit error banner
       const errMsg = err?.response?.data?.error || err?.message || (lang === 'th' ? 'ไม่สามารถสร้างตารางเวรได้ กรุณาตรวจสอบข้อมูล' : 'Failed to create schedule. Please check input parameters.');
@@ -1489,16 +1413,6 @@ export default function App() {
                   </p>
                 </div>
                 <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                  {currentUser?.role === 'STAFF' && (
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      style={{ fontSize: '13px', padding: '8px 16px', background: 'var(--primary)', borderColor: 'var(--primary)' }}
-                      onClick={handleOpenAddProcedure}
-                    >
-                      {t.addProcedureBtn}
-                    </button>
-                  )}
                   <button
                     className="btn btn-secondary"
                     onClick={() => setCurrentView('booking')}
@@ -1591,24 +1505,7 @@ export default function App() {
                         </div>
                       </div>
 
-                      {currentUser?.role === 'STAFF' ? (
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          style={{
-                            width: '100%',
-                            fontSize: '13px',
-                            padding: '8px 14px',
-                            border: '1px solid var(--primary)',
-                            color: 'var(--primary)',
-                            fontWeight: 600,
-                            background: '#f8faf9'
-                          }}
-                          onClick={() => handleOpenEditProcedure(proc)}
-                        >
-                          {t.managePricingBtn}
-                        </button>
-                      ) : (
+                      <div style={{ marginTop: 'auto', paddingTop: '16px' }}>
                         <button
                           className="btn btn-primary"
                           style={{ width: '100%', fontSize: '13.5px', padding: '9px 14px' }}
@@ -1616,7 +1513,7 @@ export default function App() {
                         >
                           {t.bookThisService}
                         </button>
-                      )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -1972,7 +1869,7 @@ export default function App() {
                   {adminSchedules.slice(0, 4).map((s) => {
                     const dName = lang === 'th' ? s.dentist?.name : (dentists.find(d => d.id === s.dentistId)?.nameEn || s.dentist?.name);
                     const dSpec = lang === 'th' ? s.dentist?.specialty : (dentists.find(d => d.id === s.dentistId)?.specialtyEn || s.dentist?.specialty);
-                    const sDate = s.workDate ? (s.workDate.includes('T') ? s.workDate.split('T')[0] : s.workDate) : '';
+                    const sDate = toLocalDateStr(s.workDate);
                     const availCount = s.slots ? s.slots.filter((sl: any) => sl.status === 'AVAILABLE').length : 0;
                     const totalCount = s.slots ? s.slots.length : 0;
                     const startTimeStr = s.startTime ? new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '09:00';
@@ -2241,17 +2138,17 @@ export default function App() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px', marginBottom: '20px' }}>
                     {Array.from({ length: 7 }, (_, i) => {
                       const d = new Date(Date.now() + i * 86400000);
-                      const dStr = d.toISOString().split('T')[0];
-                      const dayName = d.toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-US', { weekday: 'short' });
-                      const dayNum = d.toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-US', { day: 'numeric', month: 'short' });
+                      const dStr = toLocalDateStr(d);
+                      const dayName = d.toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-US', { weekday: 'short', timeZone: 'Asia/Bangkok' });
+                      const dayNum = d.toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-US', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' });
                       const daySchedules = adminSchedules.filter(s => {
-                        const sDate = (s.workDate || '').split('T')[0];
+                        const sDate = toLocalDateStr(s.workDate);
                         return sDate === dStr;
                       });
                       const dayAppointments = adminAppointments.filter(a => {
                         const isCancelled = a.status === 'CANCELLED_CONFLICT' || a.status === 'CANCELLED_BY_CUSTOMER';
                         if (isCancelled) return false;
-                        const aDate = a.timeSlot?.slotStart ? a.timeSlot.slotStart.split('T')[0] : (a.createdAt ? a.createdAt.split('T')[0] : '');
+                        const aDate = a.timeSlot?.slotStart ? toLocalDateStr(a.timeSlot.slotStart) : (a.createdAt ? toLocalDateStr(a.createdAt) : '');
                         const matchesSchedule = daySchedules.some(s => s.dentistId === a.dentistId && s.slots?.some((sl: TimeSlot) => sl.id === a.timeSlotId));
                         return aDate === dStr || matchesSchedule;
                       });
@@ -2337,7 +2234,7 @@ export default function App() {
                       </button>
                     </div>
 
-                    {adminSchedules.filter(s => (s.workDate || '').split('T')[0] === calendarSelectedDate).length === 0 ? (
+                    {adminSchedules.filter(s => toLocalDateStr(s.workDate) === calendarSelectedDate).length === 0 ? (
                       <div style={{ textAlign: 'center', padding: '36px 20px', color: 'var(--text-muted)' }}>
                         <div style={{ fontSize: '24px', marginBottom: '8px' }}>🗓️</div>
                         <p style={{ margin: 0, fontSize: '13.5px' }}>{t.noShiftsOnDate}</p>
@@ -2345,7 +2242,7 @@ export default function App() {
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                         {adminSchedules
-                          .filter(s => (s.workDate || '').split('T')[0] === calendarSelectedDate)
+                          .filter(s => toLocalDateStr(s.workDate) === calendarSelectedDate)
                           .map((s) => {
                             const dentistObj = dentists.find(d => d.id === s.dentistId) || s.dentist;
                             const dName = lang === 'th' ? dentistObj?.name : dentistObj?.nameEn;
@@ -2355,7 +2252,7 @@ export default function App() {
                             const shiftAppointments = adminAppointments.filter(a => {
                               const isCancelled = a.status === 'CANCELLED_CONFLICT' || a.status === 'CANCELLED_BY_CUSTOMER';
                               if (isCancelled) return false;
-                              const aDate = a.timeSlot?.slotStart ? a.timeSlot.slotStart.split('T')[0] : (a.createdAt ? a.createdAt.split('T')[0] : '');
+                              const aDate = a.timeSlot?.slotStart ? toLocalDateStr(a.timeSlot.slotStart) : (a.createdAt ? toLocalDateStr(a.createdAt) : '');
                               const matchesDentist = a.dentistId === s.dentistId;
                               const matchesDate = aDate === calendarSelectedDate;
                               const matchesSlot = s.slots?.some((sl: TimeSlot) => sl.id === a.timeSlotId);
@@ -2536,7 +2433,7 @@ export default function App() {
                         <div>
                           <strong>{s.dentist?.name}</strong> ({s.dentist?.specialty})
                           <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                            {t.workDateLabel}: {new Date(s.workDate).toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-US', { dateStyle: 'medium' })} | {t.slotTimeLabel}: {new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - {new Date(s.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {t.workDateLabel}: {new Date(s.workDate).toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-US', { dateStyle: 'medium', timeZone: 'Asia/Bangkok' })} | {t.slotTimeLabel} {new Date(s.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' })} - {new Date(s.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' })}
                           </div>
                         </div>
                         <span className="badge badge-available">
@@ -2679,175 +2576,6 @@ export default function App() {
                   {updatingStatusId === rejectModalApt.id ? t.savingReject : t.confirmRejectAction}
                 </button>
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* STAFF PROCEDURE MODAL (Add / Edit Price & Info) */}
-        {(editingProcedure || isAddingProcedure) && (
-          <div className="modal-overlay">
-            <div className="modal-content" style={{ maxWidth: '580px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <h3 style={{ fontSize: '17px', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
-                  {isAddingProcedure ? t.addServiceModalTitle : t.editServiceModalTitle}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => { setEditingProcedure(null); setIsAddingProcedure(false); }}
-                  style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: 'var(--text-muted)' }}
-                >
-                  ✕
-                </button>
-              </div>
-
-              <form onSubmit={handleSaveProcedure}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <div className="form-group" style={{ marginBottom: '12px' }}>
-                    <label className="form-label">{t.procNameThLabel}</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      value={procFormName}
-                      onChange={(e) => setProcFormName(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="form-group" style={{ marginBottom: '12px' }}>
-                    <label className="form-label">{t.procNameEnLabel}</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      value={procFormNameEn}
-                      onChange={(e) => setProcFormNameEn(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <div className="form-group" style={{ marginBottom: '12px' }}>
-                    <label className="form-label">{t.procCategoryLabel}</label>
-                    <select
-                      className="form-control"
-                      value={procFormCat}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setProcFormCat(val);
-                        if (val === 'ทันตกรรมทั่วไป') setProcFormCatEn('General Dentistry');
-                        else if (val === 'ทันตกรรมเฉพาะทาง') setProcFormCatEn('Specialized Care');
-                        else if (val === 'ทันตกรรมเพื่อความงาม') setProcFormCatEn('Cosmetic Dentistry');
-                        else setProcFormCatEn('Custom Consultation');
-                      }}
-                    >
-                      <option value="ทันตกรรมทั่วไป">ทันตกรรมทั่วไป (General Dentistry)</option>
-                      <option value="ทันตกรรมเฉพาะทาง">ทันตกรรมเฉพาะทาง (Specialized Care)</option>
-                      <option value="ทันตกรรมเพื่อความงาม">ทันตกรรมเพื่อความงาม (Cosmetic Dentistry)</option>
-                      <option value="ตรวจรักษาเฉพาะบุคคล">ตรวจรักษาเฉพาะบุคคล (Custom Consultation)</option>
-                    </select>
-                  </div>
-                  <div className="form-group" style={{ marginBottom: '12px' }}>
-                    <label className="form-label">{t.doctorLabel}</label>
-                    <select
-                      className="form-control"
-                      value={procFormDentist}
-                      onChange={(e) => setProcFormDentist(e.target.value)}
-                    >
-                      {dentists.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {lang === 'th' ? d.name : d.nameEn}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 100px', gap: '12px' }}>
-                  <div className="form-group" style={{ marginBottom: '12px' }}>
-                    <label className="form-label">{t.procPriceThLabel}</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      value={procFormPrice}
-                      onChange={(e) => setProcFormPrice(e.target.value)}
-                      placeholder="เช่น 800 - 1,200 บาท"
-                      required
-                    />
-                  </div>
-                  <div className="form-group" style={{ marginBottom: '12px' }}>
-                    <label className="form-label">{t.procPriceEnLabel}</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      value={procFormPriceEn}
-                      onChange={(e) => setProcFormPriceEn(e.target.value)}
-                      placeholder="e.g. 800 - 1,200 THB"
-                    />
-                  </div>
-                  <div className="form-group" style={{ marginBottom: '12px' }}>
-                    <label className="form-label">{t.procDurationLabel}</label>
-                    <input
-                      type="number"
-                      min={15}
-                      step={15}
-                      className="form-control"
-                      value={procFormDuration}
-                      onChange={(e) => setProcFormDuration(Number(e.target.value))}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="form-group" style={{ marginBottom: '14px' }}>
-                  <label className="form-label">{t.procDescThLabel}</label>
-                  <textarea
-                    className="form-control"
-                    rows={2}
-                    value={procFormDesc}
-                    onChange={(e) => setProcFormDesc(e.target.value)}
-                  />
-                </div>
-
-                <div className="form-group" style={{ marginBottom: '18px' }}>
-                  <label className="form-label">{t.procDescEnLabel}</label>
-                  <textarea
-                    className="form-control"
-                    rows={2}
-                    value={procFormDescEn}
-                    onChange={(e) => setProcFormDescEn(e.target.value)}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', gap: '10px', justifyContent: 'space-between', alignItems: 'center' }}>
-                  {editingProcedure ? (
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      style={{ color: 'var(--danger)', borderColor: 'var(--danger-border)', background: 'var(--danger-bg)', fontSize: '13px' }}
-                      onClick={() => {
-                        if (window.confirm(lang === 'th' ? 'ต้องการลบหัตถการนี้ใช่หรือไม่?' : 'Delete this procedure?')) {
-                          handleDeleteProcedure(editingProcedure.id);
-                        }
-                      }}
-                    >
-                      {t.deleteServiceBtn}
-                    </button>
-                  ) : <div />}
-                  <div style={{ display: 'flex', gap: '10px' }}>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={() => { setEditingProcedure(null); setIsAddingProcedure(false); }}
-                    >
-                      {t.modalCancelBtn}
-                    </button>
-                    <button
-                      type="submit"
-                      className="btn btn-primary"
-                    >
-                      {t.saveServiceBtn}
-                    </button>
-                  </div>
-                </div>
-              </form>
             </div>
           </div>
         )}

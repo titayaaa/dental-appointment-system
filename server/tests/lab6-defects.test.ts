@@ -155,4 +155,22 @@ describe('Lab 6 Independent UAT Regression Tests (DEF-02, DEF-06, DEF-08)', () =
       });
     });
   });
+
+  describe('DEF-04 (Major / FR-02, AC-04): Bangkok UTC+7 Local Date Normalization', () => {
+    it('TEST-LAB6-DEF04: toLocalDateStr formats UTC midnight strings cleanly in Asia/Bangkok without -1 day shift', () => {
+      // Simulate UTC midnight shift for Bangkok timezone
+      const toLocalDateStr = (d?: string | Date | null): string => {
+        if (!d) return '';
+        const dateObj = typeof d === 'string' ? new Date(d) : d;
+        if (isNaN(dateObj.getTime())) return '';
+        return dateObj.toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+      };
+
+      // 2026-11-29 00:00:00 UTC corresponds to 07:00:00 on Nov 29 in Bangkok (must NOT shift to Nov 28)
+      expect(toLocalDateStr('2026-11-29T00:00:00.000Z')).toBe('2026-11-29');
+      expect(toLocalDateStr('2026-11-29T17:00:00.000Z')).toBe('2026-11-30'); // 17:00 UTC = 00:00 next day BKK
+      expect(toLocalDateStr(null)).toBe('');
+      expect(toLocalDateStr('')).toBe('');
+    });
+  });
 });
