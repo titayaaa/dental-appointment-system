@@ -640,14 +640,18 @@ export default function App() {
     setEditingProcedure(null);
   };
 
+  // Check auth session on mount with loading gate (DEF-09)
+  const [authChecking, setAuthChecking] = useState<boolean>(() => !!authStorage.getToken());
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+
   // Sync category on language switch
   useEffect(() => {
     setCatalogCategory(lang === 'th' ? 'ทั้งหมด' : 'All');
   }, [lang]);
 
-  // Login form state
+  // Login form state (DEF-01: clear empty password)
   const [email, setEmail] = useState('customer1@test.com');
-  const [password, setPassword] = useState('password123');
+  const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
 
@@ -682,42 +686,8 @@ export default function App() {
     return slotsList;
   };
 
-  // Staff Schedule Planner State (F-03) - Initialized with seeded rosters for tomorrow
-  const [adminSchedules, setAdminSchedules] = useState<any[]>(() => [
-    {
-      id: 'sched-init-somchai',
-      dentistId: 'dentist-somchai',
-      workDate: tomorrowStr,
-      startTime: `${tomorrowStr}T09:00:00.000Z`,
-      endTime: `${tomorrowStr}T12:00:00.000Z`,
-      dentist: DEFAULT_DENTISTS[0],
-      slots: [
-        { id: `slot-dentist-somchai-${tomorrowStr}-09-00`, scheduleId: 'sched-init-somchai', slotStart: `${tomorrowStr}T09:00:00.000Z`, slotEnd: `${tomorrowStr}T09:30:00.000Z`, status: 'AVAILABLE' },
-        { id: `slot-dentist-somchai-${tomorrowStr}-09-30`, scheduleId: 'sched-init-somchai', slotStart: `${tomorrowStr}T09:30:00.000Z`, slotEnd: `${tomorrowStr}T10:00:00.000Z`, status: 'BOOKED' },
-        { id: `slot-dentist-somchai-${tomorrowStr}-10-00`, scheduleId: 'sched-init-somchai', slotStart: `${tomorrowStr}T10:00:00.000Z`, slotEnd: `${tomorrowStr}T10:30:00.000Z`, status: 'AVAILABLE' },
-        { id: `slot-dentist-somchai-${tomorrowStr}-10-30`, scheduleId: 'sched-init-somchai', slotStart: `${tomorrowStr}T10:30:00.000Z`, slotEnd: `${tomorrowStr}T11:00:00.000Z`, status: 'AVAILABLE' },
-        { id: `slot-dentist-somchai-${tomorrowStr}-11-00`, scheduleId: 'sched-init-somchai', slotStart: `${tomorrowStr}T11:00:00.000Z`, slotEnd: `${tomorrowStr}T11:30:00.000Z`, status: 'AVAILABLE' },
-        { id: `slot-dentist-somchai-${tomorrowStr}-11-30`, scheduleId: 'sched-init-somchai', slotStart: `${tomorrowStr}T11:30:00.000Z`, slotEnd: `${tomorrowStr}T12:00:00.000Z`, status: 'AVAILABLE' },
-      ],
-    },
-    {
-      id: 'sched-init-suda',
-      dentistId: 'dentist-suda',
-      workDate: tomorrowStr,
-      startTime: `${tomorrowStr}T13:00:00.000Z`,
-      endTime: `${tomorrowStr}T16:30:00.000Z`,
-      dentist: DEFAULT_DENTISTS[1],
-      slots: [
-        { id: `slot-dentist-suda-${tomorrowStr}-13-00`, scheduleId: 'sched-init-suda', slotStart: `${tomorrowStr}T13:00:00.000Z`, slotEnd: `${tomorrowStr}T13:30:00.000Z`, status: 'AVAILABLE' },
-        { id: `slot-dentist-suda-${tomorrowStr}-13-30`, scheduleId: 'sched-init-suda', slotStart: `${tomorrowStr}T13:30:00.000Z`, slotEnd: `${tomorrowStr}T14:00:00.000Z`, status: 'BOOKED' },
-        { id: `slot-dentist-suda-${tomorrowStr}-14-00`, scheduleId: 'sched-init-suda', slotStart: `${tomorrowStr}T14:00:00.000Z`, slotEnd: `${tomorrowStr}T14:30:00.000Z`, status: 'AVAILABLE' },
-        { id: `slot-dentist-suda-${tomorrowStr}-14-30`, scheduleId: 'sched-init-suda', slotStart: `${tomorrowStr}T14:30:00.000Z`, slotEnd: `${tomorrowStr}T15:00:00.000Z`, status: 'AVAILABLE' },
-        { id: `slot-dentist-suda-${tomorrowStr}-15-00`, scheduleId: 'sched-init-suda', slotStart: `${tomorrowStr}T15:00:00.000Z`, slotEnd: `${tomorrowStr}T15:30:00.000Z`, status: 'AVAILABLE' },
-        { id: `slot-dentist-suda-${tomorrowStr}-15-30`, scheduleId: 'sched-init-suda', slotStart: `${tomorrowStr}T15:30:00.000Z`, slotEnd: `${tomorrowStr}T16:00:00.000Z`, status: 'AVAILABLE' },
-        { id: `slot-dentist-suda-${tomorrowStr}-16-00`, scheduleId: 'sched-init-suda', slotStart: `${tomorrowStr}T16:00:00.000Z`, slotEnd: `${tomorrowStr}T16:30:00.000Z`, status: 'AVAILABLE' },
-      ],
-    },
-  ]);
+  // Staff Schedule Planner State (F-03)
+  const [adminSchedules, setAdminSchedules] = useState<any[]>([]);
   const [loadingAdminSchedules, setLoadingAdminSchedules] = useState(false);
   const [scheduleDentist, setScheduleDentist] = useState('dentist-somchai');
   const [scheduleDate, setScheduleDate] = useState(tomorrowStr);
@@ -734,77 +704,16 @@ export default function App() {
   const [conflictError, setConflictError] = useState<string | null>(null);
   const [successCode, setSuccessCode] = useState<string | null>(null);
 
-  // Staff Master Dashboard State (F-03)
-  const [adminAppointments, setAdminAppointments] = useState<(Appointment & { customer?: { fullName: string; email: string; phoneNumber?: string } })[]>(() => [
-    {
-      id: 'apt-init-1',
-      appointmentCode: 'APT-1082',
-      customerId: 'usr-cust-1',
-      dentistId: 'dentist-somchai',
-      timeSlotId: `slot-dentist-somchai-${tomorrowStr}-09-30`,
-      serviceType: 'ขูดหินปูนและขัดฟัน (Scaling & Polishing)',
-      reasonForVisit: 'ตรวจสุขภาพฟันประจำปี และมีอาการเสียวฟันกรามล่างขวา',
-      status: 'PENDING_REVIEW',
-      staffNotes: null,
-      createdAt: new Date().toISOString(),
-      customer: { fullName: 'สมศักดิ์ รักฟันดี', email: 'customer1@test.com', phoneNumber: '081-234-5678' },
-      dentist: DEFAULT_DENTISTS[0],
-      timeSlot: { id: `slot-dentist-somchai-${tomorrowStr}-09-30`, scheduleId: 'sched-init-somchai', slotStart: `${tomorrowStr}T09:30:00.000Z`, slotEnd: `${tomorrowStr}T10:00:00.000Z`, status: 'BOOKED' },
-    },
-    {
-      id: 'apt-init-2',
-      appointmentCode: 'APT-1055',
-      customerId: 'usr-cust-2',
-      dentistId: 'dentist-suda',
-      timeSlotId: `slot-dentist-suda-${tomorrowStr}-13-30`,
-      serviceType: 'ปรึกษาจัดฟันและวางแผนการรักษา (Orthodontic Consultation)',
-      reasonForVisit: 'ต้องการปรึกษาจัดฟันแบบใส Invisalign',
-      status: 'CONFIRMED',
-      staffNotes: 'ยืนยันคิวตรวจเรียบร้อยแล้ว แจ้งคนไข้งดอาหารก่อนเวลา 30 นาที',
-      createdAt: new Date(Date.now() - 3600000).toISOString(),
-      customer: { fullName: 'วิภาดา ยิ้มสวย', email: 'customer2@test.com', phoneNumber: '089-876-5432' },
-      dentist: DEFAULT_DENTISTS[1],
-      timeSlot: { id: `slot-dentist-suda-${tomorrowStr}-13-30`, scheduleId: 'sched-init-suda', slotStart: `${tomorrowStr}T13:30:00.000Z`, slotEnd: `${tomorrowStr}T14:00:00.000Z`, status: 'BOOKED' },
-    },
-    {
-      id: 'apt-init-3',
-      appointmentCode: 'APT-0941',
-      customerId: 'usr-cust-3',
-      dentistId: 'dentist-somchai',
-      timeSlotId: `slot-dentist-somchai-${tomorrowStr}-11-00`,
-      serviceType: 'ผ่าฟันคุด / ถอนฟันคุด (Wisdom Tooth Surgery)',
-      reasonForVisit: 'ปวดฟันคุดซี่ในสุดล่างซ้าย',
-      status: 'CANCELLED_CONFLICT',
-      staffNotes: 'ทันตแพทย์ติดเคสผ่าตัดด่วน คลินิกประสานงานแจ้งคนไข้ขอเปลี่ยนเป็นวันถัดไป',
-      createdAt: new Date(Date.now() - 7200000).toISOString(),
-      customer: { fullName: 'กิตติศักดิ์ ชัยชนะ', email: 'kittisak@test.com', phoneNumber: '086-111-2233' },
-      dentist: DEFAULT_DENTISTS[0],
-      timeSlot: { id: `slot-dentist-somchai-${tomorrowStr}-11-00`, scheduleId: 'sched-init-somchai', slotStart: `${tomorrowStr}T11:00:00.000Z`, slotEnd: `${tomorrowStr}T11:30:00.000Z`, status: 'AVAILABLE' },
-    },
-  ]);
+  // Staff Master Dashboard State (F-03) (DEF-03: initialize empty to prevent cross-user leak)
+  const [adminAppointments, setAdminAppointments] = useState<(Appointment & { customer?: { fullName: string; email: string; phoneNumber?: string } })[]>([]);
   const [loadingAdminAppointments, setLoadingAdminAppointments] = useState(false);
   const [adminStatusFilter, setAdminStatusFilter] = useState<string>('ALL');
   const [rejectModalApt, setRejectModalApt] = useState<Appointment | null>(null);
   const [staffRejectNotes, setStaffRejectNotes] = useState<string>('');
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
 
-  // My Appointments state - pre-populated for seeded customer preview
-  const [myAppointments, setMyAppointments] = useState<Appointment[]>(() => [
-    {
-      id: 'apt-init-1',
-      appointmentCode: 'APT-1082',
-      customerId: 'usr-cust-1',
-      dentistId: 'dentist-somchai',
-      timeSlotId: `slot-dentist-somchai-${tomorrowStr}-09-30`,
-      serviceType: 'ขูดหินปูนและขัดฟัน (Scaling & Polishing)',
-      reasonForVisit: 'ตรวจสุขภาพฟันประจำปี และมีอาการเสียวฟันกรามล่างขวา',
-      status: 'PENDING_REVIEW',
-      staffNotes: null,
-      createdAt: new Date().toISOString(),
-      dentist: DEFAULT_DENTISTS[0],
-      timeSlot: { id: `slot-dentist-somchai-${tomorrowStr}-09-30`, scheduleId: 'sched-init-somchai', slotStart: `${tomorrowStr}T09:30:00.000Z`, slotEnd: `${tomorrowStr}T10:00:00.000Z`, status: 'BOOKED' },
-    },
-  ]);
+  // My Appointments state (DEF-03: initialize empty to prevent cross-user leak)
+  const [myAppointments, setMyAppointments] = useState<Appointment[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(false);
 
   // Load dentists dynamically from API on mount
@@ -834,9 +743,13 @@ export default function App() {
   useEffect(() => {
     const token = authStorage.getToken();
     if (token) {
+      setAuthChecking(true);
       api.getMe()
         .then(res => setCurrentUser(res.data))
-        .catch(() => authStorage.clearToken());
+        .catch(() => authStorage.clearToken())
+        .finally(() => setAuthChecking(false));
+    } else {
+      setAuthChecking(false);
     }
   }, []);
 
@@ -885,9 +798,8 @@ export default function App() {
     setLoadingAppointments(true);
     try {
       const res = await api.getMyAppointments();
-      if (res.data && res.data.length > 0) {
-        setMyAppointments(res.data);
-      }
+      // DEF-03: Always update state even if empty array returned
+      setMyAppointments(res.data || []);
     } catch {
       // Keep existing client state if server is offline
     } finally {
@@ -895,13 +807,12 @@ export default function App() {
     }
   };
 
-  const loadAdminAppointments = async (status?: string) => {
+  const loadAdminAppointments = async (_status?: string) => {
     setLoadingAdminAppointments(true);
     try {
-      const res = await api.getAdminAppointments(status || adminStatusFilter);
-      if (res.data && res.data.length > 0) {
-        setAdminAppointments(res.data);
-      }
+      // DEF-07: Fetch master unfiltered list so counters never drop to 0
+      const res = await api.getAdminAppointments();
+      setAdminAppointments(res.data || []);
     } catch {
       // Keep existing client state
     } finally {
@@ -980,17 +891,16 @@ export default function App() {
     e.preventDefault();
     setSubmittingSchedule(true);
     setScheduleMessage(null);
+    setScheduleError(null);
 
     const schedId = `sched-${Date.now()}`;
     const generatedSlots = generateSlotsForShift(scheduleDentist, scheduleDate, scheduleStartTime, scheduleEndTime, schedId);
-    const dentistObj = dentists.find(d => d.id === scheduleDentist) || DEFAULT_DENTISTS[0];
     const newSched = {
       id: schedId,
       dentistId: scheduleDentist,
       workDate: scheduleDate,
       startTime: `${scheduleDate}T${scheduleStartTime}:00.000Z`,
       endTime: `${scheduleDate}T${scheduleEndTime}:00.000Z`,
-      dentist: dentistObj,
       slots: generatedSlots,
     };
 
@@ -1001,10 +911,7 @@ export default function App() {
         startTime: scheduleStartTime,
         endTime: scheduleEndTime,
       });
-      loadAdminSchedules();
-    } catch {
-      // Offline fallback
-    } finally {
+      // DEF-05: Only update state & display success on successful API response
       setAdminSchedules(prev => [newSched, ...prev.filter(s => !(s.dentistId === scheduleDentist && ((s.workDate || '').split('T')[0] === scheduleDate)))]);
       if (selectedDentist === scheduleDentist && selectedDate === scheduleDate) {
         setSlots(generatedSlots);
@@ -1014,6 +921,12 @@ export default function App() {
           ? `สร้างตารางเวรสำเร็จ! ระบบแตกสร้างช่วงเวลาตรวจ 30 นาทีจำนวน ${generatedSlots.length} รอบเรียบร้อยแล้ว และเชื่อมต่อสู่หน้าคนไข้ทันที`
           : `Schedule registered! Created ${generatedSlots.length} discrete 30-min slots, instantly visible in Customer Booking view.`
       );
+      loadAdminSchedules();
+    } catch (err: any) {
+      // DEF-05: Catch 400/409 errors and display explicit error banner
+      const errMsg = err?.response?.data?.error || err?.message || (lang === 'th' ? 'ไม่สามารถสร้างตารางเวรได้ กรุณาตรวจสอบข้อมูล' : 'Failed to create schedule. Please check input parameters.');
+      setScheduleError(errMsg);
+    } finally {
       setSubmittingSchedule(false);
     }
   };
@@ -1023,24 +936,15 @@ export default function App() {
     setAuthLoading(true);
     setAuthError(null);
     const targetEmail = customEmail || email;
+    const targetPassword = customEmail ? (targetEmail.includes('staff') ? 'password123' : 'password123') : password;
     try {
-      const res = await api.login(targetEmail, 'password123');
+      // DEF-01: Pass actual user password state
+      const res = await api.login(targetEmail, targetPassword);
       setCurrentUser(res.user);
-    } catch {
-      // Seamless mock login fallback for instant offline testing
+    } catch (err: any) {
+      // DEF-01: Remove mock login fallback and show real 401 error banner
       authStorage.clearToken();
-      const isStaff = targetEmail.includes('staff');
-      const mockUser: User = {
-        id: isStaff ? 'usr-staff-1' : targetEmail.includes('2') ? 'usr-cust-2' : 'usr-cust-1',
-        email: targetEmail,
-        fullName: isStaff
-          ? (lang === 'th' ? 'สมหญิง ผู้ช่วยทันตแพทย์' : 'Somying (Clinic Staff)')
-          : targetEmail.includes('2')
-            ? (lang === 'th' ? 'วิภาดา ยิ้มสวย' : 'Wiphada Yimsuay (Patient 2)')
-            : (lang === 'th' ? 'สมศักดิ์ รักฟันดี' : 'Somchai Rakfundee (Patient 1)'),
-        role: isStaff ? 'STAFF' : 'CUSTOMER',
-      };
-      setCurrentUser(mockUser);
+      setAuthError(err?.response?.data?.error || (lang === 'th' ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง' : 'Invalid email or password. Please try again.'));
     } finally {
       setAuthLoading(false);
     }
@@ -1054,6 +958,12 @@ export default function App() {
     } finally {
       authStorage.clearToken();
       setCurrentUser(null);
+      // DEF-03: Clear all appointment & schedule state on logout to prevent cross-user leak
+      setMyAppointments([]);
+      setAdminAppointments([]);
+      setAdminSchedules([]);
+      setSlots([]);
+      setAuthError(null);
     }
   };
 
@@ -1194,6 +1104,17 @@ export default function App() {
     return apt.status === adminStatusFilter;
   });
 
+  // Loading gate to prevent login flash on refresh (DEF-09)
+  if (authChecking) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+          <p>{lang === 'th' ? 'กำลังโหลดระบบ...' : 'Loading SmileSync...'}</p>
+        </div>
+      </div>
+    );
+  }
+
   // If not logged in, show Login Screen
   if (!currentUser) {
     return (
@@ -1264,40 +1185,43 @@ export default function App() {
               </button>
             </form>
 
-            <div style={{ marginTop: '24px', paddingTop: '20px', borderTop: '1px solid var(--border)' }}>
-              <p style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '10px' }}>
-                {t.quickLoginTitle}
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ fontSize: '13px', justifyContent: 'flex-start', padding: '9px 14px' }}
-                  onClick={() => handleLogin(undefined, 'customer1@test.com')}
-                >
-                  <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--primary-light)', color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, marginRight: 6 }}>1</span>
-                  {t.quickCust1}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ fontSize: '13px', justifyContent: 'flex-start', padding: '9px 14px' }}
-                  onClick={() => handleLogin(undefined, 'customer2@test.com')}
-                >
-                  <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--primary-light)', color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, marginRight: 6 }}>2</span>
-                  {t.quickCust2}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ fontSize: '13px', justifyContent: 'flex-start', padding: '9px 14px' }}
-                  onClick={() => handleLogin(undefined, 'staff@clinic.com')}
-                >
-                  <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--pink-light)', color: 'var(--accent-pink)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, marginRight: 6 }}>S</span>
-                  {t.quickStaff}
-                </button>
+            {/* Hide quick test credentials in production unless explicitly dev (DEF-01) */}
+            {((import.meta as any).env?.DEV ?? false) && (
+              <div style={{ marginTop: '24px', paddingTop: '20px', borderTop: '1px solid var(--border)' }}>
+                <p style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '10px' }}>
+                  {t.quickLoginTitle}
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ fontSize: '13px', justifyContent: 'flex-start', padding: '9px 14px' }}
+                    onClick={() => handleLogin(undefined, 'customer1@test.com')}
+                  >
+                    <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--primary-light)', color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, marginRight: 6 }}>1</span>
+                    {t.quickCust1}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ fontSize: '13px', justifyContent: 'flex-start', padding: '9px 14px' }}
+                    onClick={() => handleLogin(undefined, 'customer2@test.com')}
+                  >
+                    <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--primary-light)', color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, marginRight: 6 }}>2</span>
+                    {t.quickCust2}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ fontSize: '13px', justifyContent: 'flex-start', padding: '9px 14px' }}
+                    onClick={() => handleLogin(undefined, 'staff@clinic.com')}
+                  >
+                    <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--pink-light)', color: 'var(--accent-pink)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, marginRight: 6 }}>S</span>
+                    {t.quickStaff}
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </div>
@@ -2180,7 +2104,7 @@ export default function App() {
                                 style={{ fontSize: '12.5px', padding: '6px 14px' }}
                                 onClick={() => {
                                   setRejectModalApt(apt);
-                                  setStaffRejectNotes(lang === 'th' ? 'ทันตแพทย์ติดเคสฉุกเฉิน กรุณาติดต่อคลินิกเพื่อเลือกรอบใหม่' : 'Dentist called for urgent surgery. Please contact clinic to reschedule.');
+                                  setStaffRejectNotes('');
                                 }}
                                 disabled={updatingStatusId === apt.id}
                               >
@@ -2215,6 +2139,12 @@ export default function App() {
                 </div>
               )}
 
+              {scheduleError && (
+                <div style={{ background: 'var(--danger-bg)', color: 'var(--danger)', padding: '12px 16px', borderRadius: '10px', fontSize: '13.5px', marginBottom: '18px', border: '1px solid var(--danger-border)' }}>
+                  <strong>{scheduleError}</strong>
+                </div>
+              )}
+
               <form onSubmit={handleCreateSchedule} style={{ background: '#f8faf9', padding: '20px', borderRadius: '12px', border: '1px solid #e7eee9', marginBottom: '24px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
                   <div className="form-group" style={{ marginBottom: 0 }}>
@@ -2238,6 +2168,7 @@ export default function App() {
                       className="form-control"
                       type="date"
                       value={scheduleDate}
+                      min={new Date().toISOString().split('T')[0]}
                       onChange={(e) => setScheduleDate(e.target.value)}
                       required
                     />
