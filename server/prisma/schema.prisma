@@ -71,13 +71,13 @@ model DentistSchedule {
 }
 
 model TimeSlot {
-  id          String           @id @default(uuid())
-  scheduleId  String           @map("schedule_id")
-  schedule    DentistSchedule  @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
-  slotStart   DateTime         @map("slot_start")
-  slotEnd     DateTime         @map("slot_end")
-  status      SlotStatus       @default(AVAILABLE)
-  appointment Appointment?
+  id           String          @id @default(uuid())
+  scheduleId   String          @map("schedule_id")
+  schedule     DentistSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  slotStart    DateTime        @map("slot_start")
+  slotEnd      DateTime        @map("slot_end")
+  status       SlotStatus      @default(AVAILABLE)
+  appointments Appointment[]
 
   @@map("time_slots")
 }
@@ -89,7 +89,7 @@ model Appointment {
   customer        User              @relation(fields: [customerId], references: [id])
   dentistId       String            @map("dentist_id")
   dentist         Dentist           @relation(fields: [dentistId], references: [id])
-  timeSlotId      String            @unique @map("time_slot_id") // DB Constraint: ป้องกันจอง Slot เดียวกันซ้ำเด็ดขาด
+  timeSlotId      String            @map("time_slot_id") // Active-only uniqueness enforced via PostgreSQL partial unique index (BR-01 & BR-06)
   timeSlot        TimeSlot          @relation(fields: [timeSlotId], references: [id], onDelete: Restrict)
   serviceType     String            @map("service_type") // "ขูดหินปูน", "อุดฟัน", "ตรวจฟันประจำปี"
   reasonForVisit  String?           @map("reason_for_visit")
@@ -98,6 +98,7 @@ model Appointment {
   createdAt       DateTime          @default(now()) @map("created_at")
   updatedAt       DateTime          @updatedAt @map("updated_at")
 
+  @@index([timeSlotId])
   @@map("appointments")
 }
 

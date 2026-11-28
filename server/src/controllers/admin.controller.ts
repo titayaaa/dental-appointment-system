@@ -104,6 +104,24 @@ export async function createSchedule(req: AuthenticatedRequest, res: Response): 
       return;
     }
 
+    // DEF-06 (FR-02, BR-01): Prevent duplicate or overlapping active schedules for the same dentist
+    const overlappingSchedule = await prisma.dentistSchedule.findFirst({
+      where: {
+        dentistId,
+        status: ScheduleStatus.ACTIVE,
+        startTime: { lt: shiftEnd },
+        endTime: { gt: shiftStart },
+      },
+    });
+
+    if (overlappingSchedule) {
+      res.status(409).json({
+        success: false,
+        error: 'Conflict: An overlapping or duplicate active schedule already exists for this dentist',
+      });
+      return;
+    }
+
     // Execute atomic creation of schedule and associated slots
     const result = await prisma.$transaction(async (tx) => {
       const newSchedule = await tx.dentistSchedule.create({
@@ -307,14 +325,26 @@ export async function updateAppointmentStatus(req: AuthenticatedRequest, res: Re
       return;
     }
 
+    // Sanitize staffNotes across all status transitions (DEF-08 review fix)
+    const cleanNotes = typeof staffNotes === 'string' ? staffNotes.trim() : undefined;
+
     // Handle atomic status update & slot recycle (BR-06)
     if (status === AppointmentStatus.CANCELLED_CONFLICT) {
+      // DEF-08 (FR-05): Require explicit non-empty staffNotes when cancelling due to conflict
+      if (!cleanNotes) {
+        res.status(400).json({
+          success: false,
+          error: 'Bad Request: staffNotes is required when cancelling an appointment due to conflict',
+        });
+        return;
+      }
+
       const updatedAppointment = await prisma.$transaction(async (tx) => {
         const apt = await tx.appointment.update({
           where: { id },
           data: {
             status: AppointmentStatus.CANCELLED_CONFLICT,
-            staffNotes: staffNotes || 'Cancelled due to scheduling conflict or provider emergency',
+            staffNotes: cleanNotes,
           },
         });
 
@@ -342,7 +372,7 @@ export async function updateAppointmentStatus(req: AuthenticatedRequest, res: Re
       where: { id },
       data: {
         status: AppointmentStatus.CONFIRMED,
-        staffNotes: staffNotes || appointment.staffNotes,
+        staffNotes: cleanNotes || appointment.staffNotes,
       },
     });
 
