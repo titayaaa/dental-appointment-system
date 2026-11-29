@@ -339,6 +339,9 @@ export async function cancelMyAppointment(req: AuthenticatedRequest, res: Respon
 
     const appointment = await prisma.appointment.findUnique({
       where: { id },
+      include: {
+        timeSlot: true,
+      },
     });
 
     if (!appointment) {
@@ -366,6 +369,20 @@ export async function cancelMyAppointment(req: AuthenticatedRequest, res: Respon
       res.status(400).json({
         success: false,
         error: 'Bad Request: Cannot cancel an appointment that is already completed or cancelled',
+      });
+      return;
+    }
+
+    // Lab 7 CR-01 (BR-06b): Customer self-cancellation requires at least 24 hours advance notice
+    const CANCELLATION_CUTOFF_MS = 24 * 60 * 60 * 1000;
+    if (
+      !appointment.timeSlot ||
+      new Date(appointment.timeSlot.slotStart).getTime() - Date.now() < CANCELLATION_CUTOFF_MS
+    ) {
+      res.status(400).json({
+        success: false,
+        error:
+          'Bad Request: Appointments can only be cancelled at least 24 hours before the scheduled start time. Please contact clinic staff.',
       });
       return;
     }
