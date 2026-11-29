@@ -889,6 +889,7 @@ export default function App() {
       setAdminAppointments([]);
       setAdminSchedules([]);
       setSlots([]);
+      setSuccessCode(null);
       setAuthError(null);
     }
   };
@@ -1766,15 +1767,36 @@ export default function App() {
                           )}
                         </div>
 
-                        {canCancel && (
-                          <button
-                            className="btn btn-secondary"
-                            style={{ fontSize: '13px', color: 'var(--danger)', borderColor: 'var(--danger-border)' }}
-                            onClick={() => handleCancel(apt.id)}
-                          >
-                            {t.cancelApptBtn}
-                          </button>
-                        )}
+                        {canCancel && (() => {
+                          const withinCutoff = apt.timeSlot?.slotStart
+                            ? new Date(apt.timeSlot.slotStart).getTime() - Date.now() < 24 * 60 * 60 * 1000
+                            : false;
+                          return withinCutoff ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+                              <button
+                                className="btn btn-secondary"
+                                disabled
+                                style={{ fontSize: '12.5px', opacity: 0.55, cursor: 'not-allowed' }}
+                                title={lang === 'th' ? 'ต้องยกเลิกล่วงหน้าอย่างน้อย 24 ชั่วโมง' : 'Requires >= 24h advance notice'}
+                              >
+                                {t.cancelApptBtn}
+                              </button>
+                              <span style={{ fontSize: '11.5px', color: 'var(--danger)', maxWidth: '210px', textAlign: 'right' }}>
+                                {lang === 'th'
+                                  ? 'ยกเลิกเองไม่ได้ภายใน 24 ชม. กรุณาติดต่อคลินิก'
+                                  : 'Within 24h cutoff — please contact clinic staff'}
+                              </span>
+                            </div>
+                          ) : (
+                            <button
+                              className="btn btn-secondary"
+                              style={{ fontSize: '13px', color: 'var(--danger)', borderColor: 'var(--danger-border)' }}
+                              onClick={() => handleCancel(apt.id)}
+                            >
+                              {t.cancelApptBtn}
+                            </button>
+                          );
+                        })()}
                       </div>
                     );
                   })}
