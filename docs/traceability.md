@@ -14,7 +14,8 @@
 | **BR-03** | Enforce patient active booking quota (max 2) | F-02 | Sprint 1 | AC-02 / TEST-VAL-02 (400 Bad Request) |
 | **BR-04** | Enforce patient data isolation & privacy | F-05 | Sprint 1 | AC-03 / TEST-SEC-01 (403 Forbidden) |
 | **BR-05** | Restrict administrative operations to Staff | F-03, F-04 | Sprint 1 | AC-04, AC-05 / TEST-SEC-02 (403 Forbidden) |
-| **BR-06** | Automatic slot release on cancellation | F-04, F-05 | Sprint 1 | AC-03, AC-05 / TEST-INTEG-01 |
+| **BR-06** | Automatic slot release on cancellation | F-04, F-05 | Sprint 1 | AC-03, AC-05 / TEST-INTEG-01, TEST-LAB6-DEF02 |
+| **BR-06b (CR-01)** | 24-hour advance cutoff for customer self-cancellation | F-02, F-05 | Lab 7 (Maint.) | AC-CR01-1..4 / TEST-LAB7-CR01-01..05 |
 | **NFR-01** | Protect unauthenticated & unauthorized access | F-01 | Sprint 1 | AC-01 / TEST-SEC-03 (401 Unauthorized) |
 | **NFR-02** | Guarantee atomic slot booking under concurrency | F-02 | Sprint 1 | AC-02 / TEST-CONC-01 |
 | **NFR-03** | Maintain responsive API execution (< 500ms) | All | Sprint 1 | TEST-PERF-01 |
