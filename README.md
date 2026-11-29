@@ -1,125 +1,69 @@
 # SmileSync – Dental Clinic Appointment & Scheduling System
 
-> **CPE 334 Introduction to Software Engineering (Semester 1/2026) — Project Deliverable 1 (`v0.1.0-sprint1`)**  
-> **Team Members:**  
-> - **ฑิตญา ผ่องสกุล (`@titayaaa`)** — Staff Domain & Database Lead  
-> - **พัฒนาวดี แสงเงินยอด (`@jejaebubu`)** — Customer Domain, Auth & QA Lead  
+> **CPE 334 Introduction to Software Engineering (Semester 1/2026) — Project Deliverable 2 & Lab 7 Release Candidate**  
+> **Live Cloud Run URL:** https://s719900af-4d7hbszvwq-as.a.run.app (`/api/health`, `/api/ready`)  
+> **Team Members (กลุ่มครีมสุ — Section 1):**  
+> - **ฑิตญา ผ่องสกุล (`67070505201`, `@titayaaa`)** — Staff Domain, Specs & Frontend Lead  
+> - **พัฒนาวดี แสงเงินยอด (`67070505222`, `@jejaebubu`)** — Customer Domain, Backend, Auth & QA Lead  
 
 ---
 
-## 1. Project Overview
+## 1. Release Scope & Implemented Capabilities
 
-**SmileSync** is a full-stack dental clinic appointment and duty scheduling system engineered as a complete working vertical slice for Sprint 1:
-- **Role-Based Access Control (`F-01`):** Stateless JWT authentication (`HS256`) and strict backend middleware guards (`requireAuth` returning `401`, `requireRole` returning `403`) separating `CUSTOMER` and `STAFF` operations.
-- **Staff Duty Roster & 30-Minute Slot Generator (`F-03`):** Clinic staff register dentist shifts (`POST /api/admin/schedules`), automatically slicing duty hours into discrete 30-minute `AVAILABLE` time slots, accompanied by an interactive Roster Calendar View and Procedure Catalog Manager.
-- **Patient Slot Discovery & Atomic Booking (`F-02`):** Patients browse dental services, filter available future slots (`GET /api/slots/available`), and book appointments (`POST /api/appointments`) inside an atomic transaction (`prisma.$transaction`) that enforces a maximum quota of 2 active appointments (`BR-03`) and rejects concurrent double-bookings with `HTTP 409 Conflict` (`BR-01`, proven via TDD).
-- **Appointment Lifecycle & Automatic Slot Recycling (`F-04`, `F-05`):** Patients can view and cancel their own bookings (`BR-04`), while staff review all clinic appointments (`GET /api/admin/appointments`) to confirm (`CONFIRMED`) or reject conflicts (`CANCELLED_CONFLICT` with mandatory `staffNotes`), atomically releasing the `TimeSlot` back to `AVAILABLE` (`BR-06`).
-
----
-
-## 2. Engineering Documentation (Parts A–E)
-
-All engineering specifications are versioned in the [`docs/`](./docs) directory:
-- **Part A (SRS & Scope):** [`docs/srs.md`](./docs/srs.md)
-- **Part B (Feature Inventory & Traceability):** [`docs/features.md`](./docs/features.md) & [`docs/traceability.md`](./docs/traceability.md)
-- **Part C (System-Level SDS):** [`docs/system-sds.md`](./docs/system-sds.md)
-- **Part D (Three-Sprint Plan):** [`docs/sprints/plan.md`](./docs/sprints/plan.md)
-- **Part E (Sprint 1 Engineering Contracts & STS):**
-  - Customer Domain (`F-02` & `F-05`): [`docs/sprints/sprint-1/feature-f02.md`](./docs/sprints/sprint-1/feature-f02.md) & [`docs/sprints/sprint-1/sts-f02.md`](./docs/sprints/sprint-1/sts-f02.md)
-  - Staff Domain (`F-03` & `F-04`): [`docs/sprints/sprint-1/feature-f03.md`](./docs/sprints/sprint-1/feature-f03.md) & [`docs/sprints/sprint-1/sts-f03.md`](./docs/sprints/sprint-1/sts-f03.md)
+- **Sprint 1 Baseline (`v0.1.0-sprint1` → Lab 6 Accepted `v0.1.1-lab6-accepted` / `06894ee`):**
+  - `F-01` Auth & RBAC (`401`/`403` JWT guards, production auth hygiene), `F-02` Atomic Slot Booking (`BR-01` `409`, `BR-02`, `BR-03` max-2 quota), `F-03` Staff Schedule Planner & 30-Min Slot Generator (`409` overlap guard, Bangkok timezone), `F-04` Master Appointment Review (mandatory `staffNotes`), `F-05` Patient History & Self-Cancel with PostgreSQL partial unique index slot recycling (`BR-06`).
+- **Lab 7 Controlled Maintenance (`CR-01` / `BR-06b`, Issue `#50`, PRs `#55` & `#56`):**
+  - Enforced **24-hour advance cutoff** on customer self-cancellation (`PATCH /api/my-appointments/:id/cancel`) while preserving `BR-04` ownership precedence (`403`) and `BR-05` Staff override exemption.
+- **Sprint 2 Complete (`F-06` & `F-07`, Issues `#51` & `#52`, Deliverable 2 Part B):**
+  - **`F-06` Appointment Rescheduling Flow:** Atomic `PATCH /api/my-appointments/:id/reschedule` swapping old slot → `AVAILABLE` and new slot → `BOOKED` while preserving `appointmentCode`, plus Customer Reschedule Modal.
+  - **`F-07` Dentist Specialty Filtering & Profiles:** `GET /api/dentists?specialty=&search=` with live `availableSlotCount`, `meta.specialties`, specialty filter pills, and clickable Doctor Profile cards.
+- **Sprint 3 Progress (`F-08` Implemented & `F-09` Contracted, Issues `#53` & `#54`, Deliverable 2 Part C):**
+  - **`F-08` Clinic Appointment Analytics Dashboard (Implemented & Tested):** Staff-only `GET /api/admin/analytics` (`403` for `CUSTOMER`) + Staff Analytics Dashboard tab displaying total appointments, status breakdown, cancellation rate %, slot utilization %, and top services.
+  - **`F-09` Automated In-App Reminders & Notices (Contract Complete — Planned for Final Delivery 13 Dec 2026):** Full contract & STS specified in `docs/sprints/sprint-3/feature-f09.md` and `sts-f09.md`.
 
 ---
 
-## 3. Prerequisites & Dependencies
+## 2. Engineering Documentation
 
-- **Node.js:** v20+ (tested on v24.14.0) and **npm**
-- **Database:** PostgreSQL 15+ (for live database persistence)
-- **Tech Stack:**
-  - **Frontend (`client/`):** React 18, TypeScript, Vite
-  - **Backend (`server/`):** Express.js, TypeScript, Prisma ORM, `bcryptjs`, `jsonwebtoken`
-  - **Testing (`server/tests/`):** Vitest, Supertest
-
----
-
-## 4. Environment Variables Setup
-
-Copy the example environment file in `server/` before starting the backend:
-
-```bash
-cd server
-cp .env.example .env
-```
-
-Example `server/.env` configuration (no production secrets are stored in Git):
-
-```env
-PORT=5000
-NODE_ENV=development
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/smilesync_db?schema=public"
-JWT_SECRET="smilesync-super-secret-jwt-key-cpe334-2026"
-JWT_EXPIRES_IN="24h"
-```
+All versioned specifications live in [`docs/`](./docs):
+- **System Baseline:** [`docs/srs.md`](./docs/srs.md) · [`docs/features.md`](./docs/features.md) · [`docs/system-sds.md`](./docs/system-sds.md) · [`docs/traceability.md`](./docs/traceability.md) · [`docs/sprints/plan.md`](./docs/sprints/plan.md)
+- **Sprint 1 & Lab 7:** [`docs/sprints/sprint-1/feature-f02.md`](./docs/sprints/sprint-1/feature-f02.md), [`sts-f02.md`](./docs/sprints/sprint-1/sts-f02.md), [`feature-f03.md`](./docs/sprints/sprint-1/feature-f03.md), [`sts-f03.md`](./docs/sprints/sprint-1/sts-f03.md), [`docs/labs/lab-07/cr01-impact-and-contract.md`](./docs/labs/lab-07/cr01-impact-and-contract.md)
+- **Sprint 2 (`F-06`, `F-07`):** [`docs/sprints/sprint-2/feature-f06.md`](./docs/sprints/sprint-2/feature-f06.md), [`sts-f06.md`](./docs/sprints/sprint-2/sts-f06.md), [`feature-f07.md`](./docs/sprints/sprint-2/feature-f07.md), [`sts-f07.md`](./docs/sprints/sprint-2/sts-f07.md)
+- **Sprint 3 (`F-08`, `F-09`):** [`docs/sprints/sprint-3/feature-f08.md`](./docs/sprints/sprint-3/feature-f08.md), [`sts-f08.md`](./docs/sprints/sprint-3/sts-f08.md), [`feature-f09.md`](./docs/sprints/sprint-3/feature-f09.md), [`sts-f09.md`](./docs/sprints/sprint-3/sts-f09.md)
 
 ---
 
-## 5. Database Setup, Migrations & Reproducible Seed
+## 3. Local Setup, Migrations, Testing & Build
 
-From the `server/` directory, run Prisma migrations and seed the reproducible demo dataset:
+### Prerequisites
+- Node.js v20+ (CI runs Node 24) and PostgreSQL 15+ (or Docker).
+- Copy `server/.env.example` to `server/.env` and configure `DATABASE_URL` and `JWT_SECRET` (never commit real secrets or passwords to Git).
 
+### Database Setup & Seed
 ```bash
 cd server
 npm install
-
-# 1. Generate Prisma Client
 npx prisma generate
-
-# 2. Apply schema migrations to PostgreSQL
-npx prisma migrate dev --name init
-
-# 3. Seed synthetic demo accounts, dentists, schedules, and 30-min slots
+npx prisma migrate deploy
 npm run prisma:seed
 ```
+*Synthetic test accounts (`staff@clinic.com`, `customer1@test.com`, `customer2@test.com`) are seeded without exposing real credentials in documentation; passwords are provided via the private course handoff.*
 
----
-
-## 6. Safe Local Demo Accounts (Seeded via `prisma/seed.ts`)
-
-| Role | Email | Password (Local Seed Only) | Description |
-| :--- | :--- | :--- | :--- |
-| **`STAFF`** | `reception@smilesync.local` | `Password123!` | Clinic Receptionist — manages schedules, pricing, and master appointment approvals |
-| **`CUSTOMER`** | `patient1@smilesync.local` | `Password123!` | Patient 1 — browses available slots, books visits, and manages own appointments |
-| **`CUSTOMER`** | `patient2@smilesync.local` | `Password123!` | Patient 2 — used for competing double-booking (`409`) and data isolation (`403`) tests |
-
----
-
-## 7. Running, Building & Testing the Application
-
-### 7.1 Run Automated Test Suite (45 Integration & TDD Tests)
-
+### Automated Tests & Production Builds
 ```bash
-cd server
-npm test
-```
-*Executes `auth.test.ts` (11 tests), `booking.test.ts` (20 tests), and `staff.test.ts` (14 tests) — **45/45 passing (100% Green)**.*
+# Run full automated Vitest integration & regression suite (Sprint 1 + Lab 6 + Lab 7 + Sprint 2 + Sprint 3)
+cd server && npm test
 
-### 7.2 Production Build Verification
-
-```bash
-# Build Backend TypeScript
+# Verify Backend & Frontend TypeScript production builds
 cd server && npm run build
-
-# Build Frontend React + Vite Bundle
 cd ../client && npm install && npm run build
 ```
 
-### 7.3 Start Local Development Servers
-
+### Start Local Dev Servers
 ```bash
-# Terminal 1: Start Express API Server (http://localhost:5000)
-cd server
-npm run dev
+# Terminal 1: API Server (http://localhost:5000)
+cd server && npm run dev
 
-# Terminal 2: Start React Vite Client (http://localhost:5173)
-cd client
-npm run dev
+# Terminal 2: React Vite Client (http://localhost:5173)
+cd client && npm run dev
 ```
