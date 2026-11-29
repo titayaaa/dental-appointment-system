@@ -771,12 +771,13 @@ export default function App() {
     setUpdatingStatusId(id);
     try {
       await api.updateAppointmentStatus(id, { status: 'CONFIRMED' });
-      loadAdminAppointments();
-    } catch {
-      // Fallback update in client state
-    } finally {
       setAdminAppointments(prev => prev.map(a => a.id === id ? { ...a, status: 'CONFIRMED' } : a));
       setMyAppointments(prev => prev.map(a => a.id === id ? { ...a, status: 'CONFIRMED' } : a));
+      await loadAdminAppointments();
+    } catch (err: any) {
+      const errMsg = err?.response?.data?.error || err?.message || (lang === 'th' ? 'ไม่สามารถยืนยันนัดหมายได้ กรุณาลองใหม่อีกครั้ง' : 'Failed to confirm appointment. Please try again.');
+      alert(errMsg);
+    } finally {
       setUpdatingStatusId(null);
     }
   };
@@ -788,7 +789,7 @@ export default function App() {
       return;
     }
     const targetId = rejectModalApt.id;
-    const notes = staffRejectNotes;
+    const notes = staffRejectNotes.trim();
     const timeSlotId = rejectModalApt.timeSlotId;
     setUpdatingStatusId(targetId);
     try {
@@ -796,15 +797,16 @@ export default function App() {
         status: 'CANCELLED_CONFLICT',
         staffNotes: notes,
       });
-      loadAdminAppointments();
-    } catch {
-      // Fallback update in client state & recycle slot
-    } finally {
       setAdminAppointments(prev => prev.map(a => a.id === targetId ? { ...a, status: 'CANCELLED_CONFLICT', staffNotes: notes } : a));
       setMyAppointments(prev => prev.map(a => a.id === targetId ? { ...a, status: 'CANCELLED_CONFLICT', staffNotes: notes } : a));
       setSlots(prev => prev.map(s => s.id === timeSlotId ? { ...s, status: 'AVAILABLE' } : s));
       setRejectModalApt(null);
       setStaffRejectNotes('');
+      await loadAdminAppointments();
+    } catch (err: any) {
+      const errMsg = err?.response?.data?.error || err?.message || (lang === 'th' ? 'ไม่สามารถปฏิเสธนัดหมายได้ กรุณาลองใหม่อีกครั้ง' : 'Failed to reject appointment. Please try again.');
+      alert(errMsg);
+    } finally {
       setUpdatingStatusId(null);
     }
   };
@@ -932,43 +934,8 @@ export default function App() {
             : 'Booking limit reached: Maximum 2 active appointments allowed.'
         );
       } else {
-        // Fallback: Create client-side mock appointment gracefully (solves Server error when backend is offline or token is invalid)
-        authStorage.clearToken();
-        const randomDigits = Math.floor(Math.random() * 900) + 100;
-        const code = `APT-202611-${randomDigits}`;
-        const dentistObj = dentists.find(d => d.id === selectedDentist) || DEFAULT_DENTISTS[0];
-
-        const newApt: Appointment = {
-          id: `apt-mock-${Date.now()}`,
-          appointmentCode: code,
-          customerId: currentUser?.id || 'usr-cust-1',
-          dentistId: selectedDentist,
-          timeSlotId: activeSlot.id,
-          serviceType,
-          reasonForVisit: reasonForVisit || null,
-          status: 'PENDING_REVIEW',
-          staffNotes: null,
-          createdAt: new Date().toISOString(),
-          dentist: dentistObj,
-          timeSlot: activeSlot,
-          customer: {
-            id: currentUser?.id || 'usr-cust-1',
-            fullName: currentUser?.fullName || (lang === 'th' ? 'สมศักดิ์ รักฟันดี' : 'Somchai Rakfundee'),
-            email: currentUser?.email || 'customer@test.com',
-            phoneNumber: '081-234-5678',
-          },
-        };
-
-        setMyAppointments(prev => [newApt, ...prev]);
-        setAdminAppointments(prev => [newApt, ...prev]);
-        setSlots(prev => prev.map(s => s.id === activeSlot.id ? { ...s, status: 'BOOKED' } : s));
-        setAdminSchedules(prev => prev.map(sched => ({
-          ...sched,
-          slots: sched.slots?.map((sl: TimeSlot) => sl.id === activeSlot.id ? { ...sl, status: 'BOOKED' } : sl)
-        })));
-
-        setSuccessCode(code);
-        setActiveSlot(null);
+        const errMsg = err?.response?.data?.error || err?.message || (lang === 'th' ? 'เกิดข้อผิดพลาดในการจองนัดหมาย กรุณาลองใหม่อีกครั้ง' : 'Failed to book appointment. Please try again.');
+        setConflictError(errMsg);
       }
     } finally {
       setSubmittingBooking(false);
@@ -983,9 +950,6 @@ export default function App() {
 
     try {
       await api.cancelAppointment(id);
-      loadMyAppointments();
-    } catch {
-      // Local fallback for offline mode
       setMyAppointments(prev => prev.map(a => a.id === id ? { ...a, status: 'CANCELLED_BY_CUSTOMER' } : a));
       setAdminAppointments(prev => prev.map(a => a.id === id ? { ...a, status: 'CANCELLED_BY_CUSTOMER' } : a));
       setSlots(prev => prev.map(s => {
@@ -995,6 +959,10 @@ export default function App() {
         }
         return s;
       }));
+      await loadMyAppointments();
+    } catch (err: any) {
+      const errMsg = err?.response?.data?.error || err?.message || (lang === 'th' ? 'ไม่สามารถยกเลิกนัดหมายได้ กรุณาลองใหม่อีกครั้ง' : 'Failed to cancel appointment. Please try again.');
+      alert(errMsg);
     }
   };
 
@@ -1628,7 +1596,7 @@ export default function App() {
                   <input
                     className="form-control"
                     type="date"
-                    min={new Date().toISOString().split('T')[0]}
+                    min={toLocalDateStr(new Date())}
                     value={selectedDate}
                     onChange={(e) => setSelectedDate(e.target.value)}
                   />
@@ -2065,7 +2033,7 @@ export default function App() {
                       className="form-control"
                       type="date"
                       value={scheduleDate}
-                      min={new Date().toISOString().split('T')[0]}
+                      min={toLocalDateStr(new Date())}
                       onChange={(e) => setScheduleDate(e.target.value)}
                       required
                     />
