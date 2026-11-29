@@ -414,3 +414,176 @@ export async function cancelMyAppointment(req: AuthenticatedRequest, res: Respon
   }
 }
 
+/**
+ * PATCH /api/my-appointments/:id/reschedule
+ * Sprint 2 F-06: Atomically reschedule an active customer appointment (>= 24h ahead) to another AVAILABLE future slot.
+ */
+export async function rescheduleMyAppointment(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        success: false,
+        error: 'Unauthorized: User authentication required',
+      });
+      return;
+    }
+
+    const { id } = req.params;
+    const { newTimeSlotId } = req.body || {};
+
+    if (!newTimeSlotId || typeof newTimeSlotId !== 'string') {
+      res.status(400).json({
+        success: false,
+        error: 'Bad Request: newTimeSlotId is required',
+      });
+      return;
+    }
+
+    const appointment = await prisma.appointment.findUnique({
+      where: { id },
+      include: { timeSlot: true },
+    });
+
+    if (!appointment) {
+      res.status(404).json({
+        success: false,
+        error: 'Not Found: Appointment record does not exist',
+      });
+      return;
+    }
+
+    // BR-04: Ownership check precedes status & time checks
+    if (appointment.customerId !== req.user.id) {
+      res.status(403).json({
+        success: false,
+        error: 'Forbidden: You are not authorized to reschedule this appointment',
+      });
+      return;
+    }
+
+    // State transition guard
+    if (
+      appointment.status !== AppointmentStatus.PENDING_REVIEW &&
+      appointment.status !== AppointmentStatus.CONFIRMED
+    ) {
+      res.status(400).json({
+        success: false,
+        error: 'Bad Request: Cannot reschedule an appointment that is already completed or cancelled',
+      });
+      return;
+    }
+
+    // BR-06b: 24-hour advance cutoff on current appointment
+    const RESCHEDULE_CUTOFF_MS = 24 * 60 * 60 * 1000;
+    if (
+      !appointment.timeSlot ||
+      new Date(appointment.timeSlot.slotStart).getTime() - Date.now() < RESCHEDULE_CUTOFF_MS
+    ) {
+      res.status(400).json({
+        success: false,
+        error:
+          'Bad Request: Appointments can only be rescheduled at least 24 hours before the scheduled start time. Please contact clinic staff.',
+      });
+      return;
+    }
+
+    if (newTimeSlotId === appointment.timeSlotId) {
+      res.status(400).json({
+        success: false,
+        error: 'Bad Request: New time slot must be different from the current time slot',
+      });
+      return;
+    }
+
+    // Validate target slot before transaction
+    const targetSlot = await prisma.timeSlot.findUnique({
+      where: { id: newTimeSlotId },
+      include: { schedule: true },
+    });
+
+    if (!targetSlot) {
+      res.status(404).json({
+        success: false,
+        error: 'Not Found: Target time slot does not exist',
+      });
+      return;
+    }
+
+    // BR-02: Target slot must be in the future
+    if (new Date(targetSlot.slotStart).getTime() <= Date.now()) {
+      res.status(400).json({
+        success: false,
+        error: 'Bad Request: Cannot reschedule to a time slot in the past',
+      });
+      return;
+    }
+
+    // BR-01: Target slot must be AVAILABLE
+    if (targetSlot.status !== SlotStatus.AVAILABLE) {
+      res.status(409).json({
+        success: false,
+        error: 'Conflict: The selected time slot is no longer available',
+      });
+      return;
+    }
+
+    // Atomic slot swap: release old slot -> lock new slot -> update appointment
+    const updatedAppointment = await prisma.$transaction(async (tx) => {
+      const freshTarget = await tx.timeSlot.findUnique({
+        where: { id: newTimeSlotId },
+        include: { schedule: true },
+      });
+
+      if (!freshTarget || freshTarget.status !== SlotStatus.AVAILABLE) {
+        throw new Error('CONCURRENCY_CONFLICT');
+      }
+
+      await tx.timeSlot.update({
+        where: { id: appointment.timeSlotId },
+        data: { status: SlotStatus.AVAILABLE },
+      });
+
+      await tx.timeSlot.update({
+        where: { id: newTimeSlotId },
+        data: { status: SlotStatus.BOOKED },
+      });
+
+      return tx.appointment.update({
+        where: { id },
+        data: {
+          timeSlotId: newTimeSlotId,
+          dentistId: freshTarget.schedule?.dentistId || appointment.dentistId,
+          status: AppointmentStatus.PENDING_REVIEW,
+        },
+        include: {
+          dentist: { select: { id: true, name: true, specialty: true } },
+          timeSlot: { select: { id: true, slotStart: true, slotEnd: true, status: true } },
+        },
+      });
+    });
+
+    res.status(200).json({
+      success: true,
+      data: updatedAppointment,
+    });
+  } catch (error: any) {
+    if (
+      error.message === 'CONCURRENCY_CONFLICT' ||
+      error.code === 'P2002' ||
+      (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+    ) {
+      res.status(409).json({
+        success: false,
+        error: 'Conflict: The selected time slot is no longer available',
+      });
+      return;
+    }
+
+    console.error('Error in rescheduleMyAppointment:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Internal Server Error: Unable to reschedule appointment',
+    });
+  }
+}
+
