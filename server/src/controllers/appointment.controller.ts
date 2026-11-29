@@ -14,23 +14,68 @@ function generateAppointmentCode(): string {
 
 /**
  * GET /api/dentists
- * Query active dentists for client appointment booking
+ * Sprint 2 F-07: Query active dentists with optional specialty & search filtering plus upcoming available slot counts
  */
 export async function getDentists(req: Request, res: Response): Promise<void> {
   try {
+    const specialtyFilter = typeof req.query.specialty === 'string' ? req.query.specialty.trim().toLowerCase() : '';
+    const searchFilter = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
+    const now = new Date();
+
     const dentists = await prisma.dentist.findMany({
       where: { isActive: true },
       select: {
         id: true,
         name: true,
         specialty: true,
+        isActive: true,
+        schedules: {
+          where: { status: 'ACTIVE' },
+          select: {
+            slots: {
+              where: {
+                status: SlotStatus.AVAILABLE,
+                slotStart: { gt: now },
+              },
+              select: { id: true },
+            },
+          },
+        },
       },
       orderBy: { name: 'asc' },
     });
 
+    const specialties = Array.from(new Set(dentists.map((d) => d.specialty).filter(Boolean)));
+
+    const enriched = dentists.map((d: any) => {
+      const availableSlotCount = Array.isArray(d.schedules)
+        ? d.schedules.reduce((sum: number, sch: any) => sum + (Array.isArray(sch.slots) ? sch.slots.length : 0), 0)
+        : 0;
+      return {
+        id: d.id,
+        name: d.name,
+        specialty: d.specialty,
+        isActive: d.isActive ?? true,
+        availableSlotCount,
+      };
+    });
+
+    const filtered = enriched.filter((d) => {
+      const matchesSpecialty = !specialtyFilter || d.specialty.toLowerCase().includes(specialtyFilter);
+      const matchesSearch =
+        !searchFilter ||
+        d.name.toLowerCase().includes(searchFilter) ||
+        d.specialty.toLowerCase().includes(searchFilter);
+      return matchesSpecialty && matchesSearch;
+    });
+
     res.status(200).json({
       success: true,
-      data: dentists,
+      data: filtered,
+      meta: {
+        total: filtered.length,
+        specialties,
+      },
     });
   } catch (error) {
     console.error('Error in getDentists:', error);
