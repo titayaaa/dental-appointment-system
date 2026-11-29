@@ -170,11 +170,22 @@ sequenceDiagram
 * **Access Control:** `CUSTOMER` role only (`BR-04 Data Privacy`).
 * **Success Response (HTTP 200 OK):** Array of appointments owned strictly by the authenticated patient.
 
-#### E. Cancel Appointment & Release Slot
+#### E. Cancel Appointment & Release Slot (Revised v1.1 — Lab 7 CR-01, Issue #50)
 * **Endpoint:** `PATCH /api/my-appointments/:id/cancel`
-* **Access Control:** `CUSTOMER` role only. Patient can only cancel their own appointment.
-* **State Transition Guard:** Must be in `PENDING_REVIEW` or `CONFIRMED` status. Rejects with 400 if already `COMPLETED` or cancelled.
+* **Access Control:** `CUSTOMER` role only. Patient can only cancel their own appointment (`BR-04` → `403 Forbidden`, checked before cutoff rule).
+* **State Transition Guard:** Must be in `PENDING_REVIEW` or `CONFIRMED` status. Rejects with `400 Bad Request` if already `COMPLETED` or cancelled.
+* **24-Hour Advance Cancellation Cutoff (`CR-01` / `BR-06b`):**
+  - Permitted when `slotStart - now >= 24 hours` (`>= 86,400,000 ms`).
+  - Rejected with **`HTTP 400 Bad Request`** when `slotStart - now < 24 hours` (e.g., `23h 59m` or past start time):
+    ```json
+    {
+      "success": false,
+      "error": "Bad Request: Appointments can only be cancelled at least 24 hours before the scheduled start time. Please contact clinic staff."
+    }
+    ```
+  - **UI Behavior (`client/src/App.tsx`):** My Appointments disables or flags `< 24h` appointments with a clear cutoff notice and surfaces any backend `400` error without mutating local state.
 * **Success Response (HTTP 200 OK):** Atomically transitions appointment status to `CANCELLED_BY_CUSTOMER` and releases associated `timeSlot` back to `AVAILABLE` (`BR-06`).
+* **Preserved Staff Override (`BR-05`):** `PATCH /api/admin/appointments/:id/status` (`CANCELLED_CONFLICT`) is unaffected by the 24-hour customer cutoff.
 
 ### 2.3 Database & Concurrency Enforcement Layer
 * **Transaction Strategy:** The booking operation is executed inside an atomic transaction:

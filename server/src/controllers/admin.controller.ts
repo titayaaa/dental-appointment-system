@@ -391,3 +391,76 @@ export async function updateAppointmentStatus(req: AuthenticatedRequest, res: Re
     });
   }
 }
+
+/**
+ * GET /api/admin/analytics
+ * Sprint 3 F-08: Clinic appointment volume, status breakdown, cancellation rate, slot utilization & top services
+ */
+export async function getClinicAnalytics(_req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    const [appointments, slots] = await Promise.all([
+      prisma.appointment.findMany({
+        select: { status: true, serviceType: true },
+      }),
+      prisma.timeSlot.findMany({
+        select: { status: true },
+      }),
+    ]);
+
+    const statusBreakdown: Record<string, number> = {
+      PENDING_REVIEW: 0,
+      CONFIRMED: 0,
+      COMPLETED: 0,
+      CANCELLED_CONFLICT: 0,
+      CANCELLED_BY_CUSTOMER: 0,
+    };
+
+    const serviceCounts = new Map<string, number>();
+
+    for (const apt of appointments) {
+      statusBreakdown[apt.status] = (statusBreakdown[apt.status] || 0) + 1;
+      if (apt.serviceType) {
+        serviceCounts.set(apt.serviceType, (serviceCounts.get(apt.serviceType) || 0) + 1);
+      }
+    }
+
+    const totalAppointments = appointments.length;
+    const cancelledCount =
+      (statusBreakdown.CANCELLED_CONFLICT || 0) + (statusBreakdown.CANCELLED_BY_CUSTOMER || 0);
+    const cancellationRatePercent =
+      totalAppointments === 0 ? 0 : Math.round((cancelledCount / totalAppointments) * 1000) / 10;
+
+    const totalSlots = slots.length;
+    const bookedSlots = slots.filter((s) => s.status === SlotStatus.BOOKED).length;
+    const availableSlots = slots.filter((s) => s.status === SlotStatus.AVAILABLE).length;
+    const utilizationRatePercent =
+      totalSlots === 0 ? 0 : Math.round((bookedSlots / totalSlots) * 1000) / 10;
+
+    const topServices = Array.from(serviceCounts.entries())
+      .map(([serviceType, count]) => ({ serviceType, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        totalAppointments,
+        statusBreakdown,
+        cancellationRatePercent,
+        slotUtilization: {
+          totalSlots,
+          bookedSlots,
+          availableSlots,
+          utilizationRatePercent,
+        },
+        topServices,
+      },
+    });
+  } catch (error) {
+    console.error('Error in getClinicAnalytics:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Internal Server Error: Unable to compute clinic analytics',
+    });
+  }
+}

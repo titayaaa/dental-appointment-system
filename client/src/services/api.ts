@@ -97,9 +97,17 @@ export const api = {
     }
   },
 
-  // Dentists
-  getDentists: async () => {
-    return request<{ success: boolean; data: { id: string; name: string; specialty: string }[] }>('/api/dentists');
+  // Dentists (Sprint 2 F-07: specialty & search filtering + availableSlotCount)
+  getDentists: async (params?: { specialty?: string; search?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.specialty) qs.append('specialty', params.specialty);
+    if (params?.search) qs.append('search', params.search);
+    const queryStr = qs.toString() ? `?${qs.toString()}` : '';
+    return request<{
+      success: boolean;
+      data: { id: string; name: string; specialty: string; availableSlotCount?: number }[];
+      meta?: { total: number; specialties: string[] };
+    }>(`/api/dentists${queryStr}`);
   },
 
   // Slots
@@ -145,5 +153,29 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });
+  },
+  rescheduleAppointment: async (id: string, newTimeSlotId: string) => {
+    return request<{ success: boolean; data: Appointment }>(`/api/my-appointments/${id}/reschedule`, {
+      method: 'PATCH',
+      body: JSON.stringify({ newTimeSlotId }),
+    });
+  },
+  // Sprint 3 F-08: Staff clinic analytics dashboard
+  getAdminAnalytics: async () => {
+    return request<{
+      success: boolean;
+      data: {
+        totalAppointments: number;
+        statusBreakdown: Record<string, number>;
+        cancellationRatePercent: number;
+        slotUtilization: {
+          totalSlots: number;
+          bookedSlots: number;
+          availableSlots: number;
+          utilizationRatePercent: number;
+        };
+        topServices: { serviceType: string; count: number }[];
+      };
+    }>('/api/admin/analytics');
   },
 };

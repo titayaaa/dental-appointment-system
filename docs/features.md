@@ -1,14 +1,14 @@
 # SmileSync: Feature Inventory
-## Part B: Product Baseline Features Across Sprints
+## Product Baseline Features Across Sprints (Updated for Deliverable 2 & Lab 7)
 
-| Feature ID | Feature Name | Description | Target Sprint | Primary Actors | Dependencies | Related FR / BR |
-| :---: | :--- | :--- | :---: | :---: | :---: | :---: |
-| **F-01** | **User Authentication & Role Session** | User login, JWT token generation, role verification, and route guards. | **Sprint 1** | Everyone | None (Foundation) | FR-01, BR-05, NFR-01 |
-| **F-02** | **Patient Slot Discovery & Booking** | Browse dentists, view available time slots, submit booking, and prevent double-booking. | **Sprint 1** | Customer | F-01 (Auth), F-03 (Slots) | FR-03, FR-04, BR-01, BR-02, BR-03, NFR-02 |
-| **F-03** | **Dentist Schedule & Slot Generation** | Staff registers provider duty hours and auto-generates 30-min time slots. | **Sprint 1** | Staff | F-01 (Auth) | FR-02, BR-02, BR-05 |
-| **F-04** | **Master Appointment Review & Status** | Staff reviews clinic appointments, confirms or rejects with notes. | **Sprint 1** | Staff | F-01 (Auth), F-02 (Bookings) | FR-05, BR-05, BR-06 |
-| **F-05** | **Patient Appointment History & Cancel** | Patient views personal bookings with status badges and can cancel active bookings. | **Sprint 1** | Customer | F-01 (Auth), F-02 (Bookings) | FR-06, BR-04, BR-06 |
-| **F-06** | **Appointment Rescheduling Flow** | Patients or staff request date/time modification without full cancellation. | **Sprint 2** | Customer, Staff | F-02, F-04, F-05 | FR-04, BR-01, BR-02 |
-| **F-07** | **Dentist Specialty Filtering & Profiles** | Rich filtering by dental specialty (orthodontics, prosthodontics) and doctor bio. | **Sprint 2** | Customer | F-02 (Slot Discovery) | FR-03 |
-| **F-08** | **Clinic Appointment Analytics Dashboard** | Monthly patient volume metrics, slot utilization rates, and cancellation breakdown. | **Sprint 3** | Staff | F-03, F-04 | FR-05 |
-| **F-09** | **Automated In-App Reminders & Notices** | Visual alerts for upcoming visits and status changes within the portal. | **Sprint 3** | Customer | F-02, F-05 | FR-06 |
+| Feature ID | Feature Name | Description | Target Sprint | Primary Actors | Dependencies | Related FR / BR | Status (29 Nov 2026) |
+| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| **F-01** | **User Authentication & Role Session** | User login, JWT token generation, role verification, production auth hygiene (DEF-01), and route guards. | **Sprint 1** | Everyone | None (Foundation) | FR-01, BR-05, NFR-01 | **Complete** (Lab 6 Accepted) |
+| **F-02** | **Patient Slot Discovery & Booking** | Browse dentists, view available time slots, submit atomic booking, prevent double-booking & enforce 2-booking quota. | **Sprint 1** | Customer | F-01, F-03 | FR-03, FR-04, BR-01, BR-02, BR-03, NFR-02 | **Complete** (Lab 6 Accepted) |
+| **F-03** | **Dentist Schedule & Slot Generation** | Staff registers provider duty hours, blocks overlapping shifts (`409`, DEF-06), and auto-generates 30-min slots (Bangkok TZ, DEF-04). | **Sprint 1** | Staff | F-01 | FR-02, BR-02, BR-05 | **Complete** (Lab 6 Accepted) |
+| **F-04** | **Master Appointment Review & Status** | Staff reviews clinic appointments, confirms or rejects with mandatory `staffNotes` (DEF-08), recycling slots (`BR-06`). | **Sprint 1** | Staff | F-01, F-02 | FR-05, BR-05, BR-06 | **Complete** (Lab 6 Accepted) |
+| **F-05** | **Patient Appointment History & Cancel** | Patient views personal bookings (`BR-04`) and cancels active bookings subject to **24-hour advance cutoff (`CR-01` / `BR-06b`)**. | **Sprint 1 + Lab 7** | Customer | F-01, F-02 | FR-06, BR-04, BR-06, BR-06b | **Complete & Maintained** (Lab 7 CR-01, `#50`) |
+| **F-06** | **Appointment Rescheduling Flow** | Customer atomically reschedules active bookings (`>= 24h` ahead) to another available future slot, preserving `appointmentCode`. | **Sprint 2** | Customer | F-02, F-05 | FR-07, FR-04, BR-01, BR-02, BR-04, BR-06, BR-06b | **Complete** (Implemented & Tested, `#51`, PR `#58`) |
+| **F-07** | **Dentist Specialty Filtering & Profiles** | Filter active dentists by specialty/keyword (`GET /api/dentists?specialty=&search=`) with live `availableSlotCount` & profile cards. | **Sprint 2** | Customer, Staff | F-02 | FR-08, FR-03 | **Complete** (Implemented & Tested, `#52`) |
+| **F-08** | **Clinic Appointment Analytics Dashboard** | Staff-only (`BR-05` `403` for Customer) live metrics: total appointments, status breakdown, cancellation rate, slot utilization %, top services. | **Sprint 3** | Staff | F-03, F-04 | FR-09, FR-05, BR-05 | **Working Progress Implemented & Tested** (`#53`) |
+| **F-09** | **Automated In-App Reminders & Notices** | Owner-scoped (`BR-04`) in-app reminders for upcoming visits within 48h and recent clinic status notices (`GET /api/my-appointments/reminders`). | **Sprint 3** | Customer | F-02, F-05 | FR-10, FR-06, BR-04 | **Contract Complete — Planned for Final Delivery (13 Dec 2026, `#54`)** |

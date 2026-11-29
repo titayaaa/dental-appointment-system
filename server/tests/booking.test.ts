@@ -419,6 +419,12 @@ describe('Feature F-02: Patient Slot Discovery & Booking Integration Tests', () 
         customerId: customerUser.id,
         timeSlotId: mockSlotId,
         status: AppointmentStatus.PENDING_REVIEW,
+        timeSlot: {
+          id: mockSlotId,
+          slotStart: new Date(Date.now() + 48 * 60 * 60 * 1000),
+          slotEnd: new Date(Date.now() + 48.5 * 60 * 60 * 1000),
+          status: SlotStatus.BOOKED,
+        },
       } as any);
 
       vi.spyOn(prisma, '$transaction').mockResolvedValue([
