@@ -144,6 +144,7 @@ describe('Feature F-03: Staff Schedule Planner & Master Appointment Management',
         specialty: 'ทันตกรรมทั่วไป',
         isActive: true,
       } as any);
+      vi.spyOn(prisma.dentistSchedule, 'findFirst').mockResolvedValue(null);
 
       const mockSchedule = {
         id: 'sched-101',
