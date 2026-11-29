@@ -94,7 +94,7 @@ erDiagram
         string appointment_code UK
         string customer_id FK
         string dentist_id FK
-        string time_slot_id FK,UK
+        string time_slot_id FK "Partial UK (active only)"
         string service_type
         string reason_for_visit
         string status "PENDING_REVIEW | CONFIRMED | CANCELLED_CONFLICT | CANCELLED_BY_CUSTOMER | COMPLETED"
@@ -103,14 +103,16 @@ erDiagram
         datetime updated_at
     }
 ```
+> **Lab 6 Schema Update (`migration 20261129000000`):** Replaced the global unique constraint on `appointments.time_slot_id` with PostgreSQL partial unique index `appointments_active_time_slot_id_key WHERE status IN ('PENDING_REVIEW', 'CONFIRMED')` so cancelled/recycled slots (`BR-06`) can be re-booked cleanly without `P2002` collisions.
 
 ### 4. Main Screens, Navigation Flow & Shared UI States
 * **Screen Navigation Hierarchy:**
-  - `/login`: Public authentication entry point. On success, redirects based on role (`STAFF` -> `/staff/appointments`, `CUSTOMER` -> `/booking`).
-  - `/booking`: Patient slot selector with calendar/grid view, doctor filter, and booking confirmation modal.
-  - `/my-appointments`: Patient's personal appointment list with status badges and cancel action.
-  - `/staff/schedules`: Administrative provider duty hours manager and slot generator.
-  - `/staff/appointments`: Master appointment queue with real-time status review modal (Confirm/Reject).
+  - `/login`: Public authentication entry point (production auth hygiene — no hardcoded passwords or production Quick-Login). Redirects by role (`STAFF` -> `/staff/appointments`, `CUSTOMER` -> `/booking`).
+  - `/booking`: Patient slot selector with **Specialty Filter Pills, Dentist Search, and Doctor Profile Cards (`F-07`)**, calendar/grid view, and booking confirmation modal.
+  - `/my-appointments`: Patient's personal appointment list with status badges, **24-hour cutoff guard (`CR-01` / `BR-06b`)**, **Reschedule Modal (`F-06`)**, and cancel action.
+  - `/staff/schedules`: Administrative provider duty hours manager, overlap conflict guard (`409`), Bangkok-timezone calendar view, and 30-min slot generator.
+  - `/staff/appointments`: Master appointment queue with master-state status counts and review modal (Confirm / Reject with mandatory `staffNotes`).
+  - `/staff/analytics`: **Staff-only Clinic Analytics Dashboard (`F-08`)** displaying total appointments, slot utilization %, cancellation rate %, status breakdown, and top services.
 * **Shared UI Behavior & States:**
   - **Loading States:** Skeleton placeholders on cards and tables while asynchronous API fetches execute.
   - **Empty States:** Clear messaging with call-to-actions when records are zero (e.g. *"No appointments found. Book your first visit today!"*).
@@ -129,10 +131,10 @@ erDiagram
   # Seed synthetic accounts and dentists
   npx prisma db seed
   ```
-* **Seed Accounts & Fixtures:**
-  - Staff: `staff@clinic.com` (Hash of `password123`, Role: `STAFF`)
-  - Customer 1: `customer1@test.com` (Hash of `password123`, Role: `CUSTOMER`)
-  - Customer 2: `customer2@test.com` (Hash of `password123`, Role: `CUSTOMER`)
+* **Seed Accounts & Fixtures (Synthetic Only — Passwords Distributed via Private Handoff):**
+  - Staff: `staff@clinic.com` (Role: `STAFF`)
+  - Customer 1: `customer1@test.com` (Role: `CUSTOMER`)
+  - Customer 2: `customer2@test.com` (Role: `CUSTOMER`)
   - Dentists: Dr. Somchai (General Dentistry), Dr. Suda (Orthodontics) with 30-minute availability slots.
 
 ### 6. Credential Handling, Session & Logout Design
@@ -165,15 +167,18 @@ Every setting is externalized into environment variables; no real credentials ar
 | :--- | :---: | :---: | :---: |
 | `POST /api/auth/login` | Yes | Yes | Yes |
 | `GET /api/auth/me` | No | Yes | Yes |
-| `GET /api/dentists` | Yes | Yes | Yes |
+| `GET /api/dentists` (`?specialty=&search=`) | Yes | Yes | Yes |
 | `GET /api/slots/available` | No | Yes | Yes |
 | `POST /api/appointments` (Book) | No | **Yes** | No |
 | `GET /api/my-appointments` | No | **Yes (Own only)** | No |
-| `PATCH /api/my-appointments/:id/cancel` | No | **Yes (Own only)** | No |
+| `PATCH /api/my-appointments/:id/cancel` (`>= 24h`) | No | **Yes (Own only)** | No |
+| `PATCH /api/my-appointments/:id/reschedule` (`F-06`) | No | **Yes (Own only)** | No |
+| `GET /api/my-appointments/reminders` (`F-09`, Planned) | No | **Yes (Own only)** | No |
 | `POST /api/admin/schedules` | No | No | **Yes** |
 | `GET /api/admin/schedules` | No | No | **Yes** |
 | `GET /api/admin/appointments` | No | No | **Yes (All)** |
 | `PATCH /api/admin/appointments/:id/status` | No | No | **Yes** |
+| `GET /api/admin/analytics` (`F-08`, Sprint 3) | No | No (`403`) | **Yes** |
 
 ### 10. API Response Conventions & Error Codes
 * Standard Success Envelope:
