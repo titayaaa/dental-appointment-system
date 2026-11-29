@@ -537,7 +537,7 @@ export default function App() {
     </div>
   );
 
-  const [currentView, setCurrentView] = useState<'services' | 'booking' | 'my-appointments' | 'staff-appointments' | 'staff-schedules'>('services');
+  const [currentView, setCurrentView] = useState<'services' | 'booking' | 'my-appointments' | 'staff-appointments' | 'staff-schedules' | 'staff-analytics'>('services');
   const selectedClinic = CLINIC_OPTIONS[0];
 
   // Auto switch default view on login based on role (Customer lands on Services catalog first)
@@ -648,18 +648,54 @@ export default function App() {
   const [submittingReschedule, setSubmittingReschedule] = useState<boolean>(false);
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
 
+  // Sprint 2 F-07: Dentist specialty filter, search & live slot counts
+  const [dentistSpecialtyFilter, setDentistSpecialtyFilter] = useState<string>('ALL');
+  const [dentistSearchQuery, setDentistSearchQuery] = useState<string>('');
+  const [dentistSlotCounts, setDentistSlotCounts] = useState<Record<string, number>>({});
+
+  // Sprint 3 F-08: Staff Clinic Analytics state
+  const [clinicAnalytics, setClinicAnalytics] = useState<{
+    totalAppointments: number;
+    statusBreakdown: Record<string, number>;
+    cancellationRatePercent: number;
+    slotUtilization: { totalSlots: number; bookedSlots: number; availableSlots: number; utilizationRatePercent: number };
+    topServices: { serviceType: string; count: number }[];
+  } | null>(null);
+  const [loadingAnalytics, setLoadingAnalytics] = useState<boolean>(false);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+
+  const loadClinicAnalytics = async () => {
+    setLoadingAnalytics(true);
+    setAnalyticsError(null);
+    try {
+      const res = await api.getAdminAnalytics();
+      setClinicAnalytics(res.data);
+    } catch (err: any) {
+      setAnalyticsError(err?.message || (lang === 'th' ? 'ไม่สามารถโหลดข้อมูลสถิติคลินิกได้' : 'Failed to load clinic analytics'));
+    } finally {
+      setLoadingAnalytics(false);
+    }
+  };
+
   // Load dentists dynamically from API on mount
   useEffect(() => {
     api.getDentists()
       .then((res) => {
         if (res.data && res.data.length > 0) {
-          const mapped: DentistInfo[] = res.data.map(d => ({
-            id: d.id,
-            name: d.name,
-            nameEn: d.id === 'dentist-suda' ? 'Dr. Suda Rakfun, D.D.S.' : 'Dr. Somchai Jaidee, D.D.S.',
-            specialty: d.specialty,
-            specialtyEn: d.id === 'dentist-suda' ? 'Orthodontics & Aesthetic Dentistry' : 'General Dentistry & Oral Surgery',
-          }));
+          const slotMap: Record<string, number> = {};
+          const mapped: DentistInfo[] = res.data.map(d => {
+            if (typeof d.availableSlotCount === 'number') {
+              slotMap[d.id] = d.availableSlotCount;
+            }
+            return {
+              id: d.id,
+              name: d.name,
+              nameEn: d.id === 'dentist-suda' ? 'Dr. Suda Rakfun, D.D.S.' : 'Dr. Somchai Jaidee, D.D.S.',
+              specialty: d.specialty,
+              specialtyEn: d.id === 'dentist-suda' ? 'Orthodontics & Aesthetic Dentistry' : 'General Dentistry & Oral Surgery',
+            };
+          });
+          setDentistSlotCounts(slotMap);
           setDentists(mapped);
           if (!mapped.some((d) => d.id === selectedDentist)) {
             setSelectedDentist(mapped[0].id);
@@ -899,6 +935,7 @@ export default function App() {
       setAdminAppointments([]);
       setAdminSchedules([]);
       setSlots([]);
+      setClinicAnalytics(null);
       setSuccessCode(null);
       setAuthError(null);
     }
@@ -1315,6 +1352,24 @@ export default function App() {
               >
                 🦷 {t.tabCatalog}
               </button>
+              <button
+                className="btn"
+                style={{
+                  background: currentView === 'staff-analytics' ? '#fff' : 'transparent',
+                  color: currentView === 'staff-analytics' ? 'var(--primary)' : 'var(--text-muted)',
+                  boxShadow: currentView === 'staff-analytics' ? '0 2px 8px rgba(23,77,57,0.12)' : 'none',
+                  border: currentView === 'staff-analytics' ? '1px solid rgba(23,77,57,0.15)' : '1px solid transparent',
+                  fontWeight: currentView === 'staff-analytics' ? 700 : 500,
+                  padding: '8px 16px',
+                  borderRadius: '10px'
+                }}
+                onClick={() => {
+                  setCurrentView('staff-analytics');
+                  loadClinicAnalytics();
+                }}
+              >
+                📊 {lang === 'th' ? 'สถิติคลินิก' : 'Analytics'}
+              </button>
             </>
           ) : (
             <>
@@ -1632,9 +1687,102 @@ export default function App() {
             )}
 
             <div className="card">
-              <h2 style={{ fontSize: '17px', fontWeight: 600, marginBottom: '16px', letterSpacing: '-0.2px' }}>
+              <h2 style={{ fontSize: '17px', fontWeight: 600, marginBottom: '12px', letterSpacing: '-0.2px' }}>
                 {t.bookingTitle}
               </h2>
+
+              {/* Sprint 2 F-07: Dentist Specialty Filter Pills & Search */}
+              {(() => {
+                const uniqueSpecialties = Array.from(new Set(dentists.map((d) => d.specialty)));
+                const filteredDentists = dentists.filter((d) => {
+                  const matchSpec = dentistSpecialtyFilter === 'ALL' || d.specialty === dentistSpecialtyFilter;
+                  const q = dentistSearchQuery.trim().toLowerCase();
+                  const matchSearch = !q || d.name.toLowerCase().includes(q) || d.nameEn.toLowerCase().includes(q) || d.specialty.toLowerCase().includes(q) || d.specialtyEn.toLowerCase().includes(q);
+                  return matchSpec && matchSearch;
+                });
+                return (
+                  <div style={{ marginBottom: '16px', padding: '14px', background: '#f8fafc', borderRadius: '12px', border: '1px solid var(--border)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          style={{
+                            fontSize: '12px', padding: '5px 12px',
+                            background: dentistSpecialtyFilter === 'ALL' ? 'var(--primary)' : '#fff',
+                            color: dentistSpecialtyFilter === 'ALL' ? '#fff' : 'var(--text-main)',
+                            borderColor: dentistSpecialtyFilter === 'ALL' ? 'var(--primary)' : 'var(--border)',
+                          }}
+                          onClick={() => setDentistSpecialtyFilter('ALL')}
+                        >
+                          {lang === 'th' ? 'ทันตแพทย์ทั้งหมด' : 'All Specialties'}
+                        </button>
+                        {uniqueSpecialties.map((spec) => (
+                          <button
+                            key={spec}
+                            type="button"
+                            className="btn btn-secondary"
+                            style={{
+                              fontSize: '12px', padding: '5px 12px',
+                              background: dentistSpecialtyFilter === spec ? 'var(--primary)' : '#fff',
+                              color: dentistSpecialtyFilter === spec ? '#fff' : 'var(--text-main)',
+                              borderColor: dentistSpecialtyFilter === spec ? 'var(--primary)' : 'var(--border)',
+                            }}
+                            onClick={() => setDentistSpecialtyFilter(spec)}
+                          >
+                            {spec}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        className="form-control"
+                        type="text"
+                        style={{ maxWidth: '220px', fontSize: '12.5px', padding: '6px 10px' }}
+                        placeholder={lang === 'th' ? 'ค้นหาชื่อแพทย์หรือสาขา...' : 'Search dentist or specialty...'}
+                        value={dentistSearchQuery}
+                        onChange={(e) => setDentistSearchQuery(e.target.value)}
+                      />
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+                      {filteredDentists.length === 0 ? (
+                        <div style={{ fontSize: '13px', color: 'var(--text-muted)', padding: '6px 0' }}>
+                          {lang === 'th' ? 'ไม่พบทันตแพทย์ที่ตรงกับเงื่อนไข' : 'No matching dentists found'}
+                        </div>
+                      ) : filteredDentists.map((d) => {
+                        const isPicked = selectedDentist === d.id;
+                        const availCount = dentistSlotCounts[d.id];
+                        return (
+                          <div
+                            key={d.id}
+                            onClick={() => setSelectedDentist(d.id)}
+                            style={{
+                              padding: '10px 12px',
+                              borderRadius: '10px',
+                              cursor: 'pointer',
+                              background: isPicked ? '#ebf7f2' : '#fff',
+                              border: isPicked ? '1.5px solid var(--primary)' : '1px solid var(--border)',
+                              transition: 'all 0.15s',
+                            }}
+                          >
+                            <div style={{ fontWeight: 600, fontSize: '13.5px', color: 'var(--text-main)' }}>
+                              {lang === 'th' ? d.name : d.nameEn}
+                            </div>
+                            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                              {lang === 'th' ? d.specialty : d.specialtyEn}
+                            </div>
+                            {typeof availCount === 'number' && (
+                              <div style={{ fontSize: '11.5px', color: 'var(--primary)', fontWeight: 600, marginTop: '4px' }}>
+                                {lang === 'th' ? `รอบว่างล่วงหน้า: ${availCount} รอบ` : `Upcoming available slots: ${availCount}`}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
                 <div className="form-group">
                   <label className="form-label">{t.selectDentist}</label>
@@ -2503,6 +2651,87 @@ export default function App() {
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {/* STAFF VIEW: CLINIC ANALYTICS DASHBOARD (Sprint 3 F-08) */}
+        {currentView === 'staff-analytics' && currentUser.role === 'STAFF' && (
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
+              <div>
+                <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--primary)' }}>
+                  📊 {lang === 'th' ? 'สถิติและภาพรวมการใช้บริการคลินิก (Analytics)' : 'Clinic Appointment Analytics Dashboard'}
+                </h2>
+                <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  {lang === 'th' ? 'ข้อมูลสรุปจำนวนนัดหมาย อัตราการใช้งานรอบตรวจ และบริการยอดนิยมแบบเรียลไทม์' : 'Real-time appointment volume, slot utilization rate, cancellation breakdown, and top dental services'}
+                </p>
+              </div>
+              <button className="btn btn-secondary" style={{ fontSize: '12.5px' }} onClick={loadClinicAnalytics} disabled={loadingAnalytics}>
+                {loadingAnalytics ? (lang === 'th' ? 'กำลังโหลด...' : 'Loading...') : (lang === 'th' ? 'รีเฟรชข้อมูล' : 'Refresh Metrics')}
+              </button>
+            </div>
+
+            {analyticsError && (
+              <div style={{ background: 'var(--danger-bg)', color: 'var(--danger)', padding: '12px 14px', borderRadius: '10px', marginBottom: '14px', fontSize: '13px' }}>
+                {analyticsError}
+              </div>
+            )}
+
+            {loadingAnalytics && !clinicAnalytics ? (
+              <div style={{ textAlign: 'center', padding: '36px', color: 'var(--text-muted)' }}>
+                {lang === 'th' ? 'กำลังคำนวณสถิติคลินิก...' : 'Loading clinic analytics...'}
+              </div>
+            ) : clinicAnalytics ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                {/* KPI Cards */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}>
+                  <div style={{ padding: '16px', borderRadius: '12px', background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
+                    <div style={{ fontSize: '12px', color: '#166534', fontWeight: 600 }}>{lang === 'th' ? 'นัดหมายทั้งหมด' : 'Total Appointments'}</div>
+                    <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--primary)', marginTop: '4px' }}>{clinicAnalytics.totalAppointments}</div>
+                  </div>
+                  <div style={{ padding: '16px', borderRadius: '12px', background: '#eff6ff', border: '1px solid #bfdbfe' }}>
+                    <div style={{ fontSize: '12px', color: '#1d4ed8', fontWeight: 600 }}>{lang === 'th' ? 'อัตราการใช้รอบตรวจ' : 'Slot Utilization Rate'}</div>
+                    <div style={{ fontSize: '26px', fontWeight: 700, color: '#1e40af', marginTop: '4px' }}>{clinicAnalytics.slotUtilization.utilizationRatePercent}%</div>
+                    <div style={{ fontSize: '11.5px', color: '#475569' }}>
+                      {clinicAnalytics.slotUtilization.bookedSlots} / {clinicAnalytics.slotUtilization.totalSlots} {lang === 'th' ? 'รอบที่จองแล้ว' : 'slots booked'}
+                    </div>
+                  </div>
+                  <div style={{ padding: '16px', borderRadius: '12px', background: '#fef2f2', border: '1px solid #fecaca' }}>
+                    <div style={{ fontSize: '12px', color: '#991b1b', fontWeight: 600 }}>{lang === 'th' ? 'อัตราการยกเลิก' : 'Cancellation Rate'}</div>
+                    <div style={{ fontSize: '26px', fontWeight: 700, color: '#b91c1c', marginTop: '4px' }}>{clinicAnalytics.cancellationRatePercent}%</div>
+                  </div>
+                </div>
+
+                {/* Status Breakdown & Top Services */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
+                  <div style={{ padding: '14px 16px', borderRadius: '12px', border: '1px solid var(--border)', background: '#fff' }}>
+                    <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '10px' }}>
+                      {lang === 'th' ? 'แยกตามสถานะนัดหมาย' : 'Status Breakdown'}
+                    </h3>
+                    {Object.entries(clinicAnalytics.statusBreakdown).map(([st, cnt]) => (
+                      <div key={st} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f1f5f9', fontSize: '13px' }}>
+                        <span><code>{st}</code></span>
+                        <strong>{cnt}</strong>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div style={{ padding: '14px 16px', borderRadius: '12px', border: '1px solid var(--border)', background: '#fff' }}>
+                    <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '10px' }}>
+                      {lang === 'th' ? 'บริการทันตกรรมยอดนิยม (Top 5)' : 'Top Dental Services'}
+                    </h3>
+                    {clinicAnalytics.topServices.length === 0 ? (
+                      <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{lang === 'th' ? 'ยังไม่มีข้อมูลบริการ' : 'No service data yet'}</div>
+                    ) : clinicAnalytics.topServices.map((srv) => (
+                      <div key={srv.serviceType} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f1f5f9', fontSize: '13px' }}>
+                        <span>🦷 {srv.serviceType}</span>
+                        <strong>{srv.count} {lang === 'th' ? 'ครั้ง' : 'bookings'}</strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </div>
         )}
 

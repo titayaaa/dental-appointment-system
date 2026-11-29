@@ -5,6 +5,7 @@ import {
   getSchedules,
   getAppointments,
   updateAppointmentStatus,
+  getClinicAnalytics,
 } from '../controllers/admin.controller';
 import { requireAuth, requireRole } from '../middlewares/auth.middleware';
 
@@ -20,5 +21,8 @@ router.get('/schedules', getSchedules);
 // Master appointment review & status transitions
 router.get('/appointments', getAppointments);
 router.patch('/appointments/:id/status', updateAppointmentStatus);
+
+// Sprint 3 F-08: Clinic appointment analytics dashboard
+router.get('/analytics', getClinicAnalytics);
 
 export default router;
