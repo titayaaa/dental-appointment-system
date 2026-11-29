@@ -638,6 +638,16 @@ export default function App() {
   const [myAppointments, setMyAppointments] = useState<Appointment[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(false);
 
+  // Sprint 2 F-06: Reschedule Modal state
+  const [rescheduleModalApt, setRescheduleModalApt] = useState<Appointment | null>(null);
+  const [rescheduleDentist, setRescheduleDentist] = useState<string>('');
+  const [rescheduleDate, setRescheduleDate] = useState<string>(tomorrowStr);
+  const [rescheduleSlots, setRescheduleSlots] = useState<TimeSlot[]>([]);
+  const [loadingRescheduleSlots, setLoadingRescheduleSlots] = useState<boolean>(false);
+  const [selectedRescheduleSlotId, setSelectedRescheduleSlotId] = useState<string>('');
+  const [submittingReschedule, setSubmittingReschedule] = useState<boolean>(false);
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null);
+
   // Load dentists dynamically from API on mount
   useEffect(() => {
     api.getDentists()
@@ -964,6 +974,55 @@ export default function App() {
     } catch (err: any) {
       const errMsg = err?.response?.data?.error || err?.message || (lang === 'th' ? 'ไม่สามารถยกเลิกนัดหมายได้ กรุณาลองใหม่อีกครั้ง' : 'Failed to cancel appointment. Please try again.');
       alert(errMsg);
+    }
+  };
+
+  // Sprint 2 F-06: Load available slots for Reschedule Modal
+  const loadRescheduleSlots = async (dentistId: string, dateStr: string) => {
+    if (!dentistId || !dateStr) return;
+    setLoadingRescheduleSlots(true);
+    setRescheduleError(null);
+    try {
+      const res = await api.getAvailableSlots(dentistId, dateStr);
+      const available = (res.data || []).filter((s) => s.status === 'AVAILABLE');
+      setRescheduleSlots(available);
+      setSelectedRescheduleSlotId('');
+    } catch (err: any) {
+      setRescheduleSlots([]);
+      setRescheduleError(err?.message || (lang === 'th' ? 'ไม่สามารถโหลดรอบเวลาว่างได้' : 'Failed to load available slots'));
+    } finally {
+      setLoadingRescheduleSlots(false);
+    }
+  };
+
+  const openRescheduleModal = (apt: Appointment) => {
+    const initialDentist = apt.dentistId || dentists[0]?.id || 'dentist-somchai';
+    const initialDate = tomorrowStr;
+    setRescheduleModalApt(apt);
+    setRescheduleDentist(initialDentist);
+    setRescheduleDate(initialDate);
+    setSelectedRescheduleSlotId('');
+    setRescheduleError(null);
+    loadRescheduleSlots(initialDentist, initialDate);
+  };
+
+  const handleRescheduleSubmit = async () => {
+    if (!rescheduleModalApt || !selectedRescheduleSlotId) return;
+    setSubmittingReschedule(true);
+    setRescheduleError(null);
+    try {
+      await api.rescheduleAppointment(rescheduleModalApt.id, selectedRescheduleSlotId);
+      setRescheduleModalApt(null);
+      await loadMyAppointments();
+      await loadSlots();
+    } catch (err: any) {
+      const errMsg =
+        err?.response?.data?.error ||
+        err?.message ||
+        (lang === 'th' ? 'ไม่สามารถเลื่อนนัดหมายได้ กรุณาลองใหม่อีกครั้ง' : 'Failed to reschedule appointment.');
+      setRescheduleError(errMsg);
+    } finally {
+      setSubmittingReschedule(false);
     }
   };
 
@@ -1788,13 +1847,22 @@ export default function App() {
                               </span>
                             </div>
                           ) : (
-                            <button
-                              className="btn btn-secondary"
-                              style={{ fontSize: '13px', color: 'var(--danger)', borderColor: 'var(--danger-border)' }}
-                              onClick={() => handleCancel(apt.id)}
-                            >
-                              {t.cancelApptBtn}
-                            </button>
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                              <button
+                                className="btn btn-secondary"
+                                style={{ fontSize: '13px', color: 'var(--primary)', borderColor: 'var(--primary)' }}
+                                onClick={() => openRescheduleModal(apt)}
+                              >
+                                {lang === 'th' ? 'เลื่อนนัดหมาย' : 'Reschedule'}
+                              </button>
+                              <button
+                                className="btn btn-secondary"
+                                style={{ fontSize: '13px', color: 'var(--danger)', borderColor: 'var(--danger-border)' }}
+                                onClick={() => handleCancel(apt.id)}
+                              >
+                                {t.cancelApptBtn}
+                              </button>
+                            </div>
                           );
                         })()}
                       </div>
@@ -2512,6 +2580,134 @@ export default function App() {
                   disabled={submittingBooking}
                 >
                   {submittingBooking ? t.modalSaving : t.modalConfirmBtn}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SPRINT 2 F-06: RESCHEDULE APPOINTMENT MODAL */}
+        {rescheduleModalApt && (
+          <div className="modal-overlay">
+            <div className="modal-content" style={{ maxWidth: '520px' }}>
+              <h3 style={{ fontSize: '17px', fontWeight: 600, marginBottom: '8px', color: 'var(--primary)' }}>
+                {lang === 'th' ? 'เลื่อนนัดหมาย (Reschedule Appointment)' : 'Reschedule Appointment'}
+              </h3>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '14px' }}>
+                {lang === 'th'
+                  ? `รหัสนัดหมาย ${rescheduleModalApt.appointmentCode} จะยังคงเดิม และรอบเวลาเดิมจะถูกเปิดว่างอัตโนมัติ`
+                  : `Appointment code ${rescheduleModalApt.appointmentCode} is preserved and your previous slot will be released automatically.`}
+              </p>
+
+              {rescheduleError && (
+                <div style={{
+                  background: 'var(--danger-bg)',
+                  color: 'var(--danger)',
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  fontSize: '13px',
+                  marginBottom: '12px',
+                  border: '1px solid var(--danger-border)'
+                }}>
+                  {rescheduleError}
+                </div>
+              )}
+
+              <div className="form-group">
+                <label className="form-label">{lang === 'th' ? 'เลือกทันตแพทย์' : 'Select Dentist'}</label>
+                <select
+                  className="form-control"
+                  value={rescheduleDentist}
+                  onChange={(e) => {
+                    const nextDentist = e.target.value;
+                    setRescheduleDentist(nextDentist);
+                    loadRescheduleSlots(nextDentist, rescheduleDate);
+                  }}
+                >
+                  {dentists.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {lang === 'th' ? `${d.name} (${d.specialty})` : `${d.nameEn} (${d.specialtyEn})`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">{lang === 'th' ? 'เลือกวันที่ใหม่' : 'Select New Date'}</label>
+                <input
+                  type="date"
+                  className="form-control"
+                  min={toLocalDateStr(new Date())}
+                  value={rescheduleDate}
+                  onChange={(e) => {
+                    const nextDate = e.target.value;
+                    setRescheduleDate(nextDate);
+                    loadRescheduleSlots(rescheduleDentist, nextDate);
+                  }}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">{lang === 'th' ? 'เลือกรอบเวลาว่างใหม่ (30 นาที)' : 'Select Available 30-Min Slot'}</label>
+                {loadingRescheduleSlots ? (
+                  <div style={{ fontSize: '13px', color: 'var(--text-muted)', padding: '8px 0' }}>
+                    {lang === 'th' ? 'กำลังโหลดรอบเวลาว่าง...' : 'Loading available slots...'}
+                  </div>
+                ) : rescheduleSlots.length === 0 ? (
+                  <div style={{ fontSize: '13px', color: 'var(--text-muted)', padding: '8px 0' }}>
+                    {lang === 'th' ? 'ไม่มีรอบเวลาว่างในวันที่เลือก กรุณาเลือกวันอื่น' : 'No available slots on this date. Please select another date.'}
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(135px, 1fr))', gap: '8px', maxHeight: '180px', overflowY: 'auto' }}>
+                    {rescheduleSlots.map((slot) => {
+                      const isSelected = selectedRescheduleSlotId === slot.id;
+                      const isCurrentSlot = slot.id === rescheduleModalApt.timeSlotId;
+                      return (
+                        <button
+                          key={slot.id}
+                          type="button"
+                          disabled={isCurrentSlot}
+                          onClick={() => setSelectedRescheduleSlotId(slot.id)}
+                          className="btn btn-secondary"
+                          style={{
+                            fontSize: '12.5px',
+                            padding: '8px 10px',
+                            borderColor: isSelected ? 'var(--primary)' : undefined,
+                            background: isSelected ? 'var(--primary)' : undefined,
+                            color: isSelected ? '#fff' : undefined,
+                            opacity: isCurrentSlot ? 0.45 : 1,
+                          }}
+                        >
+                          {new Date(slot.slotStart).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          {' - '}
+                          {new Date(slot.slotEnd).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ flex: 1 }}
+                  onClick={() => setRescheduleModalApt(null)}
+                  disabled={submittingReschedule}
+                >
+                  {t.modalCancelBtn}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ flex: 1 }}
+                  onClick={handleRescheduleSubmit}
+                  disabled={submittingReschedule || !selectedRescheduleSlotId}
+                >
+                  {submittingReschedule
+                    ? (lang === 'th' ? 'กำลังบันทึก...' : 'Saving...')
+                    : (lang === 'th' ? 'ยืนยันการเลื่อนนัด' : 'Confirm Reschedule')}
                 </button>
               </div>
             </div>

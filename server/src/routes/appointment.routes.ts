@@ -6,6 +6,7 @@ import {
   bookAppointment,
   getMyAppointments,
   cancelMyAppointment,
+  rescheduleMyAppointment,
 } from '../controllers/appointment.controller';
 import { requireAuth, requireRole } from '../middlewares/auth.middleware';
 
@@ -21,6 +22,7 @@ router.get('/slots/available', requireAuth, getAvailableSlots);
 router.post('/appointments', requireAuth, requireRole([Role.CUSTOMER]), bookAppointment);
 router.get('/my-appointments', requireAuth, requireRole([Role.CUSTOMER]), getMyAppointments);
 router.patch('/my-appointments/:id/cancel', requireAuth, requireRole([Role.CUSTOMER]), cancelMyAppointment);
+router.patch('/my-appointments/:id/reschedule', requireAuth, requireRole([Role.CUSTOMER]), rescheduleMyAppointment);
 
 export default router;
 

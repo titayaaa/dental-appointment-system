@@ -146,4 +146,10 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
+  rescheduleAppointment: async (id: string, newTimeSlotId: string) => {
+    return request<{ success: boolean; data: Appointment }>(`/api/my-appointments/${id}/reschedule`, {
+      method: 'PATCH',
+      body: JSON.stringify({ newTimeSlotId }),
+    });
+  },
 };
