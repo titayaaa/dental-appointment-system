@@ -47,6 +47,7 @@
 * **BR-04 (Customer Data Isolation):** Patients may strictly inspect and modify only their own appointments (`customerId == current_user.id`). Cross-customer inspection is rejected with HTTP 403 Forbidden.
 * **BR-05 (Administrative Authority):** Administrative operations (schedule creation, clinic-wide appointment retrieval, staff status overrides) are strictly restricted to users with `STAFF` role.
 * **BR-06 (Slot Release on Cancellation):** When an appointment transitions to `CANCELLED_CONFLICT` or `CANCELLED_BY_CUSTOMER`, its associated time slot status must immediately revert to `AVAILABLE`.
+* **BR-06b (24-Hour Advance Customer Cancellation Cutoff — Revised v1.1 / Lab 7 CR-01, Issue #50):** A `CUSTOMER` may self-cancel their own active (`PENDING_REVIEW` or `CONFIRMED`) appointment only if at least 24 hours remain before `TimeSlot.slotStart` (`slotStart - now >= 24 hours`). Requests with `< 24 hours` remaining (e.g., `23h 59m`) are rejected with `HTTP 400 Bad Request` advising the patient to contact clinic staff, leaving appointment and slot state unchanged. Ownership checks (`BR-04` → `403`) execute before this rule, and `STAFF` cancellations (`BR-05` → `CANCELLED_CONFLICT`) remain exempt.
 
 ### 6. Non-Functional Requirements (NFR)
 
