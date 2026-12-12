@@ -1,58 +1,112 @@
 :root {
-  /* Medical Sage Green (Primary Trust & Health) */
-  --primary: #174d39;
-  --primary-hover: #103b2b;
-  --primary-light: #eaf5ef;
-  --primary-border: #bce3cf;
+  /* Cheerful Pastel Turquoise (Primary Dental Freshness) */
+  --primary: #0d9488;
+  --primary-bright: #2dd4bf;
+  --primary-hover: #0f766e;
+  --primary-light: #e6fffa;
+  --primary-border: #99f6e4;
 
-  /* Modern Blush Rose / Dusty Pink (Aesthetic Boutique Warmth) */
-  --accent-pink: #d85d85;
-  --accent-pink-hover: #c4476f;
-  --pink-light: #fdf2f6;
-  --pink-border: #f9cbd7;
-  --pink-text: #9d2b52;
+  /* Soft Pastel Pink (Playful Kawaii Contrast) */
+  --accent-pink: #f472b6;
+  --accent-pink-hover: #ec4899;
+  --pink-light: #fff0f6;
+  --pink-border: #fbcfe8;
+  --pink-text: #be185d;
 
   /* Status Colors */
-  --success: #12734a;
-  --success-bg: #edf8f2;
-  --success-border: #a4ddbf;
+  --success: #0f766e;
+  --success-bg: #e6fffa;
+  --success-border: #99f6e4;
 
   --warning: #b45309;
-  --warning-bg: #fef8eb;
+  --warning-bg: #fffbeb;
   --warning-border: #fde68a;
 
-  --danger: #b91c1c;
-  --danger-bg: #fdf2f2;
-  --danger-border: #fca5a5;
+  --danger: #e11d48;
+  --danger-bg: #fff1f2;
+  --danger-border: #fecdd3;
 
-  /* Neutral Backgrounds & Cards */
-  --bg-main: #f8faf9;
+  /* Soft Rounded Cartoon Backgrounds & Cards */
+  --bg-main: #f3fdfc;
   --card-bg: #ffffff;
-  --text-main: #14231c;
-  --text-muted: #596d63;
-  --border: #e3ede6;
-  --radius: 16px;
+  --text-main: #134e4a;
+  --text-muted: #5b7a78;
+  --border: #d5f5f2;
+  --radius: 24px;
 
-  /* Elevated Shadows */
-  --shadow-sm: 0 2px 8px rgba(20, 48, 36, 0.04);
-  --shadow-card: 0 6px 24px -2px rgba(20, 48, 36, 0.05), 0 2px 6px -1px rgba(20, 48, 36, 0.02);
-  --shadow-hover: 0 14px 34px -4px rgba(20, 48, 36, 0.1), 0 4px 12px -2px rgba(20, 48, 36, 0.04);
+  /* Cute Sticker-Style Elevated Shadows */
+  --shadow-sm: 0 3px 10px rgba(20, 184, 166, 0.08);
+  --shadow-card: 0 10px 28px -4px rgba(20, 184, 166, 0.12), 0 4px 12px -2px rgba(244, 114, 182, 0.08);
+  --shadow-hover: 0 16px 36px -4px rgba(20, 184, 166, 0.18), 0 6px 16px -2px rgba(244, 114, 182, 0.14);
 }
 
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  font-family: 'Plus Jakarta Sans', 'Prompt', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Prompt', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 body {
-  background: radial-gradient(1200px 800px at 50% -80px, #eef7f2 0%, #f8faf9 45%, #fbfbfa 100%);
+  background-image:
+    linear-gradient(135deg, rgba(230, 255, 250, 0.74) 0%, rgba(245, 254, 254, 0.70) 48%, rgba(255, 240, 247, 0.74) 100%),
+    url('/clinic-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
   color: var(--text-main);
   min-height: 100vh;
   line-height: 1.5;
+}
+
+/* Login Full-Screen Cartoon Clinic Interior Background */
+.login-cartoon-bg {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-image:
+    linear-gradient(135deg, rgba(230, 255, 250, 0.32) 0%, rgba(255, 240, 247, 0.34) 100%),
+    url('/clinic-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Cute Sticker Login Card */
+.sticker-login-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 3px solid #ffffff;
+  outline: 2.5px solid #99f6e4;
+  border-radius: 30px;
+  padding: 34px 30px 30px;
+  box-shadow:
+    0 20px 45px -8px rgba(13, 148, 136, 0.22),
+    0 8px 20px -4px rgba(244, 114, 182, 0.18);
+  position: relative;
+}
+
+/* Stylish Turquoise-to-Pink Shop Sign Ribbon Banner */
+.ribbon-sign {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 28px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #2dd4bf 0%, #5eead4 38%, #f9a8d4 75%, #f472b6 100%);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: 0.3px;
+  text-shadow: 0 2px 6px rgba(13, 148, 136, 0.35);
+  border: 3px solid #ffffff;
+  box-shadow: 0 6px 18px rgba(244, 114, 182, 0.32), 0 0 0 2px #99f6e4;
+  margin-bottom: 14px;
 }
 
 /* Custom Smooth Scrollbar */
@@ -61,14 +115,14 @@ body {
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f3;
+  background: #effcfb;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd8d1;
+  background: linear-gradient(180deg, #5eead4, #f9a8d4);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #a6bcb0;
+  background: linear-gradient(180deg, #14b8a6, #f472b6);
 }
 
 /* Layout Utilities */
@@ -78,10 +132,10 @@ body {
   padding: 28px 24px 64px;
 }
 
-/* Elevated Modern Cards */
+/* Cute Rounded Sticker Cards */
 .card {
-  background: var(--card-bg);
-  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.96);
+  border: 2px solid var(--border);
   border-radius: var(--radius);
   padding: 26px;
   box-shadow: var(--shadow-card);
@@ -92,40 +146,40 @@ body {
 
 .card:hover {
   box-shadow: var(--shadow-hover);
-  border-color: #d2e4d9;
+  border-color: var(--pink-border);
 }
 
-/* Modern Button System */
+/* Playful Rounded Pill Button System */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   padding: 10px 20px;
-  border-radius: 12px;
-  font-weight: 600;
+  border-radius: 16px;
+  font-weight: 700;
   font-size: 13.5px;
   cursor: pointer;
-  border: 1px solid transparent;
+  border: 1.5px solid transparent;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  letter-spacing: -0.2px;
+  letter-spacing: -0.1px;
   user-select: none;
 }
 
 .btn:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #1b533e 0%, var(--primary) 100%);
+  background: linear-gradient(135deg, #14b8a6 0%, #2dd4bf 52%, #f472b6 100%);
   color: #fff;
-  border-color: rgba(255, 255, 255, 0.15);
-  box-shadow: 0 3px 12px rgba(23, 77, 57, 0.25);
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 5px 16px rgba(20, 184, 166, 0.28);
 }
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #22644b 0%, var(--primary-hover) 100%);
-  transform: translateY(-1.5px);
-  box-shadow: 0 6px 18px rgba(23, 77, 57, 0.3);
+  background: linear-gradient(135deg, #0d9488 0%, #14b8a6 48%, #ec4899 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(244, 114, 182, 0.34);
 }
 .btn-primary:disabled {
   opacity: 0.55;
@@ -135,35 +189,35 @@ body {
 }
 
 .btn-pink {
-  background: linear-gradient(135deg, #e46d93 0%, var(--accent-pink) 100%);
+  background: linear-gradient(135deg, #f9a8d4 0%, var(--accent-pink) 100%);
   color: #fff;
-  border-color: rgba(255, 255, 255, 0.2);
-  box-shadow: 0 3px 12px rgba(216, 93, 133, 0.28);
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 14px rgba(244, 114, 182, 0.32);
 }
 .btn-pink:hover:not(:disabled) {
-  background: linear-gradient(135deg, #eb7ea1 0%, var(--accent-pink-hover) 100%);
-  transform: translateY(-1.5px);
-  box-shadow: 0 6px 18px rgba(216, 93, 133, 0.35);
+  background: linear-gradient(135deg, #f472b6 0%, var(--accent-pink-hover) 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 7px 20px rgba(236, 72, 153, 0.38);
 }
 
 .btn-secondary {
-  background: #f4f8f6;
-  color: #243d32;
-  border: 1px solid #d5e5dc;
+  background: #fff5fa;
+  color: #0f766e;
+  border: 1.5px solid #fbcfe8;
 }
 .btn-secondary:hover:not(:disabled) {
-  background: #e9f2ed;
-  border-color: #bcd5c7;
-  color: #174d39;
+  background: #e6fffa;
+  border-color: #5eead4;
+  color: #0d9488;
 }
 
 .btn-danger {
-  background: linear-gradient(135deg, #dc2626 0%, var(--danger) 100%);
+  background: linear-gradient(135deg, #fb7185 0%, var(--danger) 100%);
   color: #fff;
-  box-shadow: 0 3px 10px rgba(185, 28, 28, 0.2);
+  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.24);
 }
 .btn-danger:hover:not(:disabled) {
-  background: #991b1b;
+  background: #be123c;
   transform: translateY(-1px);
 }
 

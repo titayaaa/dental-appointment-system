@@ -168,6 +168,60 @@ async function main() {
     await prisma.timeSlot.createMany({ data: slotsData2 });
   }
 
+  // 4b. Seed 30-day advance schedules (Mon-Sat clinic hours) so patients can browse & book 1 full month ahead
+  const baseDate = new Date();
+  baseDate.setHours(0, 0, 0, 0);
+  for (let dayOffset = 2; dayOffset <= 30; dayOffset++) {
+    const workDay = new Date(baseDate);
+    workDay.setDate(baseDate.getDate() + dayOffset);
+    // Clinic open Mon-Sat (skip Sunday = 0)
+    if (workDay.getDay() === 0) continue;
+
+    const shifts: Array<{ dentistId: string; startHour: number; endHour: number }> = [
+      { dentistId: dentist1.id, startHour: 9, endHour: 12 },
+      { dentistId: dentist2.id, startHour: 13, endHour: 16 },
+    ];
+
+    for (const sh of shifts) {
+      const exists = await prisma.dentistSchedule.findFirst({
+        where: { dentistId: sh.dentistId, workDate: workDay },
+      });
+      if (exists) continue;
+
+      const sStart = new Date(workDay);
+      sStart.setHours(sh.startHour, 0, 0, 0);
+      const sEnd = new Date(workDay);
+      sEnd.setHours(sh.endHour, 0, 0, 0);
+
+      const sched = await prisma.dentistSchedule.create({
+        data: {
+          dentistId: sh.dentistId,
+          workDate: workDay,
+          startTime: sStart,
+          endTime: sEnd,
+          status: ScheduleStatus.ACTIVE,
+        },
+      });
+
+      const slots = [];
+      for (let hour = sh.startHour; hour < sh.endHour; hour++) {
+        for (const minute of [0, 30]) {
+          const slotStart = new Date(workDay);
+          slotStart.setHours(hour, minute, 0, 0);
+          const slotEnd = new Date(workDay);
+          slotEnd.setHours(minute === 0 ? hour : hour + 1, minute === 0 ? 30 : 0, 0, 0);
+          slots.push({
+            scheduleId: sched.id,
+            slotStart,
+            slotEnd,
+            status: SlotStatus.AVAILABLE,
+          });
+        }
+      }
+      await prisma.timeSlot.createMany({ data: slots });
+    }
+  }
+
   // 5. Seed sample Appointment if not exists
   const existingAppt = await prisma.appointment.findFirst({
     where: { appointmentCode: 'APT-202611-001' },
