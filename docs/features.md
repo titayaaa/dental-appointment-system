@@ -1,7 +1,7 @@
 # SmileSync: Feature Inventory
-## Product Baseline Features Across Sprints (Updated for Deliverable 2 & Lab 7)
+## Product Baseline Features Across Sprints (Updated for Final Delivery v1.0.0)
 
-| Feature ID | Feature Name | Description | Target Sprint | Primary Actors | Dependencies | Related FR / BR | Status (29 Nov 2026) |
+| Feature ID | Feature Name | Description | Target Sprint | Primary Actors | Dependencies | Related FR / BR | Status (Final v1.0.0 — 13 Dec 2026) |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | **F-01** | **User Authentication & Role Session** | User login, JWT token generation, role verification, production auth hygiene (DEF-01), and route guards. | **Sprint 1** | Everyone | None (Foundation) | FR-01, BR-05, NFR-01 | **Complete** (Lab 6 Accepted) |
 | **F-02** | **Patient Slot Discovery & Booking** | Browse dentists, view available time slots, submit atomic booking, prevent double-booking & enforce 2-booking quota. | **Sprint 1** | Customer | F-01, F-03 | FR-03, FR-04, BR-01, BR-02, BR-03, NFR-02 | **Complete** (Lab 6 Accepted) |
@@ -10,5 +10,5 @@
 | **F-05** | **Patient Appointment History & Cancel** | Patient views personal bookings (`BR-04`) and cancels active bookings subject to **24-hour advance cutoff (`CR-01` / `BR-06b`)**. | **Sprint 1 + Lab 7** | Customer | F-01, F-02 | FR-06, BR-04, BR-06, BR-06b | **Complete & Maintained** (Lab 7 CR-01, `#50`) |
 | **F-06** | **Appointment Rescheduling Flow** | Customer atomically reschedules active bookings (`>= 24h` ahead) to another available future slot, preserving `appointmentCode`. | **Sprint 2** | Customer | F-02, F-05 | FR-07, FR-04, BR-01, BR-02, BR-04, BR-06, BR-06b | **Complete** (Implemented & Tested, `#51`, PR `#58`) |
 | **F-07** | **Dentist Specialty Filtering & Profiles** | Filter active dentists by specialty/keyword (`GET /api/dentists?specialty=&search=`) with live `availableSlotCount` & profile cards. | **Sprint 2** | Customer, Staff | F-02 | FR-08, FR-03 | **Complete** (Implemented & Tested, `#52`) |
-| **F-08** | **Clinic Appointment Analytics Dashboard** | Staff-only (`BR-05` `403` for Customer) live metrics: total appointments, status breakdown, cancellation rate, slot utilization %, top services. | **Sprint 3** | Staff | F-03, F-04 | FR-09, FR-05, BR-05 | **Working Progress Implemented & Tested** (`#53`) |
-| **F-09** | **Automated In-App Reminders & Notices** | Owner-scoped (`BR-04`) in-app reminders for upcoming visits within 48h and recent clinic status notices (`GET /api/my-appointments/reminders`). | **Sprint 3** | Customer | F-02, F-05 | FR-10, FR-06, BR-04 | **Contract Complete — Planned for Final Delivery (13 Dec 2026, `#54`)** |
+| **F-08** | **Clinic Appointment Analytics Dashboard** | Staff-only (`BR-05` `403` for Customer) live metrics with visual progress bars: total appointments, status breakdown, cancellation rate, slot utilization %, top services. | **Sprint 3** | Staff | F-03, F-04 | FR-09, FR-05, BR-05 | **Complete** (Implemented & Tested, `#53`, `#63`) |
+| **F-09** | **Automated In-App Reminders & Notices** | Owner-scoped (`BR-04`) in-app reminders for upcoming visits within 48h and recent clinic status notices (`GET /api/my-appointments/reminders`). | **Sprint 3** | Customer | F-02, F-05 | FR-10, FR-06, BR-04 | **Complete** (Implemented & Tested, `#54`, PR `#64`) |
