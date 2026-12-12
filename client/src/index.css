@@ -50,7 +50,12 @@
 }
 
 body {
-  background: linear-gradient(135deg, #e6fffa 0%, #f5fefe 48%, #fff0f7 100%);
+  background-image:
+    linear-gradient(135deg, rgba(230, 255, 250, 0.74) 0%, rgba(245, 254, 254, 0.70) 48%, rgba(255, 240, 247, 0.74) 100%),
+    url('/clinic-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
   background-attachment: fixed;
   color: var(--text-main);
   min-height: 100vh;
