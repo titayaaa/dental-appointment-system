@@ -654,6 +654,7 @@ export default function App() {
   const [dentistSlotCounts, setDentistSlotCounts] = useState<Record<string, number>>({});
 
   // Sprint 3 F-09: Automated In-App Reminders & Notices (Customer-only)
+  const [calendarWeekOffset, setCalendarWeekOffset] = useState<number>(0);
   const [myReminders, setMyReminders] = useState<{
     appointmentId: string;
     appointmentCode: string;
@@ -2463,12 +2464,49 @@ export default function App() {
               {loadingAdminSchedules ? (
                 <div style={{ textAlign: 'center', padding: '30px' }}>{t.loadingRosters}</div>
               ) : plannerViewMode === 'calendar' ? (
-                /* CALENDAR STRIP & DAILY TIMELINE MATRIX */
+                /* CALENDAR STRIP & DAILY TIMELINE MATRIX (1-Month Browsable) */
                 <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-muted)' }}>
+                      {lang === 'th'
+                        ? `ช่วงสัปดาห์ที่ ${calendarWeekOffset + 1} / 5 (ดูคิวล่วงหน้าได้ 1 เดือน)`
+                        : `Week ${calendarWeekOffset + 1} of 5 (Browse up to 1 month ahead)`}
+                    </span>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ padding: '5px 12px', fontSize: '12px' }}
+                        disabled={calendarWeekOffset === 0}
+                        onClick={() => setCalendarWeekOffset(w => Math.max(0, w - 1))}
+                      >
+                        ◀ {lang === 'th' ? 'สัปดาห์ก่อน' : 'Prev Week'}
+                      </button>
+                      {calendarWeekOffset > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          style={{ padding: '5px 12px', fontSize: '12px' }}
+                          onClick={() => setCalendarWeekOffset(0)}
+                        >
+                          {lang === 'th' ? 'สัปดาห์นี้' : 'This Week'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ padding: '5px 12px', fontSize: '12px' }}
+                        disabled={calendarWeekOffset >= 4}
+                        onClick={() => setCalendarWeekOffset(w => Math.min(4, w + 1))}
+                      >
+                        {lang === 'th' ? 'สัปดาห์ถัดไป' : 'Next Week'} ▶
+                      </button>
+                    </div>
+                  </div>
                   {/* 7-Day Calendar Strip */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px', marginBottom: '20px' }}>
                     {Array.from({ length: 7 }, (_, i) => {
-                      const d = new Date(Date.now() + i * 86400000);
+                      const d = new Date(Date.now() + (calendarWeekOffset * 7 + i) * 86400000);
                       const dStr = toLocalDateStr(d);
                       const dayName = d.toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-US', { weekday: 'short', timeZone: 'Asia/Bangkok' });
                       const dayNum = d.toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-US', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' });
