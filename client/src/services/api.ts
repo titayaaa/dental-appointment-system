@@ -125,6 +125,26 @@ export const api = {
   getMyAppointments: async () => {
     return request<{ success: boolean; data: Appointment[] }>('/api/my-appointments');
   },
+  // Sprint 3 F-09: Automated in-app reminders & status notices (Customer-only)
+  getMyReminders: async () => {
+    return request<{
+      success: boolean;
+      data: {
+        upcomingCount: number;
+        reminders: {
+          appointmentId: string;
+          appointmentCode: string;
+          type: 'UPCOMING_48H' | 'CANCELLED_CONFLICT' | 'CONFIRMED_NOTICE';
+          hoursUntilStart?: number;
+          slotStart?: string;
+          dentistName?: string;
+          serviceType?: string;
+          staffNotes?: string | null;
+          message: string;
+        }[];
+      };
+    }>('/api/my-appointments/reminders');
+  },
   cancelAppointment: async (id: string) => {
     return request<{ success: boolean; data: { message: string } }>(`/api/my-appointments/${id}/cancel`, {
       method: 'PATCH',

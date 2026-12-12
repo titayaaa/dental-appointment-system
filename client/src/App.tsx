@@ -653,6 +653,20 @@ export default function App() {
   const [dentistSearchQuery, setDentistSearchQuery] = useState<string>('');
   const [dentistSlotCounts, setDentistSlotCounts] = useState<Record<string, number>>({});
 
+  // Sprint 3 F-09: Automated In-App Reminders & Notices (Customer-only)
+  const [myReminders, setMyReminders] = useState<{
+    appointmentId: string;
+    appointmentCode: string;
+    type: 'UPCOMING_48H' | 'CANCELLED_CONFLICT' | 'CONFIRMED_NOTICE';
+    hoursUntilStart?: number;
+    slotStart?: string;
+    dentistName?: string;
+    serviceType?: string;
+    staffNotes?: string | null;
+    message: string;
+  }[]>([]);
+  const [dismissedReminderIds, setDismissedReminderIds] = useState<string[]>([]);
+
   // Sprint 3 F-08: Staff Clinic Analytics state
   const [clinicAnalytics, setClinicAnalytics] = useState<{
     totalAppointments: number;
@@ -768,6 +782,12 @@ export default function App() {
       const res = await api.getMyAppointments();
       // DEF-03: Always update state even if empty array returned
       setMyAppointments(res.data || []);
+      try {
+        const remRes = await api.getMyReminders();
+        setMyReminders(remRes.data?.reminders || []);
+      } catch {
+        // Non-blocking if reminders endpoint unavailable
+      }
     } catch {
       // Keep existing client state if server is offline
     } finally {
@@ -932,6 +952,8 @@ export default function App() {
       setCurrentUser(null);
       // DEF-03: Clear all appointment & schedule state on logout to prevent cross-user leak
       setMyAppointments([]);
+      setMyReminders([]);
+      setDismissedReminderIds([]);
       setAdminAppointments([]);
       setAdminSchedules([]);
       setSlots([]);
@@ -1421,6 +1443,73 @@ export default function App() {
             </>
           )}
         </div>
+
+        {/* Sprint 3 F-09: Automated In-App Reminders & Notices (Customer-Only) */}
+        {currentUser.role === 'CUSTOMER' && myReminders.filter(r => !dismissedReminderIds.includes(r.appointmentId)).length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px' }} data-testid="f09-reminders-banner">
+            {myReminders
+              .filter(r => !dismissedReminderIds.includes(r.appointmentId))
+              .map(rem => {
+                const isConflict = rem.type === 'CANCELLED_CONFLICT';
+                return (
+                  <div
+                    key={rem.appointmentId}
+                    style={{
+                      background: isConflict ? '#fef2f2' : '#fffbeb',
+                      border: `1px solid ${isConflict ? '#fecaca' : '#fde68a'}`,
+                      color: isConflict ? '#991b1b' : '#92400e',
+                      padding: '14px 18px',
+                      borderRadius: '14px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '12px',
+                      boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
+                    }}
+                  >
+                    <div style={{ flex: 1, minWidth: '240px' }}>
+                      <div style={{ fontWeight: 700, fontSize: '14px', marginBottom: '3px' }}>
+                        {isConflict
+                          ? (lang === 'th' ? `⚠️ แจ้งเตือนจากคลินิก (${rem.appointmentCode})` : `⚠️ Clinic Notice (${rem.appointmentCode})`)
+                          : (lang === 'th'
+                              ? `🔔 แจ้งเตือนนัดหมายใกล้ถึงในอีก ${rem.hoursUntilStart ?? ''} ชม. (${rem.appointmentCode})`
+                              : `🔔 Upcoming Visit in ${rem.hoursUntilStart ?? ''}h (${rem.appointmentCode})`)}
+                      </div>
+                      <div style={{ fontSize: '13.5px', opacity: 0.95 }}>
+                        {isConflict
+                          ? (rem.staffNotes
+                              ? (lang === 'th' ? `นัดหมายถูกยกเลิกเนื่องจากตารางเวลา: ${rem.staffNotes}` : `Cancelled by clinic: ${rem.staffNotes}`)
+                              : (lang === 'th' ? 'นัดหมายถูกยกเลิกเนื่องจากตารางเวลาคลินิก กรุณาจองรอบใหม่' : rem.message))
+                          : (lang === 'th'
+                              ? `${rem.dentistName || ''} • ${rem.serviceType || ''}${rem.slotStart ? ` (${new Date(rem.slotStart).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })})` : ''}`
+                              : rem.message)}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      {isConflict && (
+                        <button
+                          className="btn btn-primary"
+                          style={{ padding: '6px 12px', fontSize: '12.5px' }}
+                          onClick={() => setCurrentView('booking')}
+                        >
+                          {lang === 'th' ? 'จองคิวใหม่' : 'Book New Slot'}
+                        </button>
+                      )}
+                      <button
+                        className="btn btn-secondary"
+                        style={{ padding: '5px 10px', fontSize: '12px' }}
+                        onClick={() => setDismissedReminderIds(prev => [...prev, rem.appointmentId])}
+                        aria-label="Dismiss reminder"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        )}
 
         {/* Success Alert */}
         {successCode && (

@@ -632,3 +632,111 @@ export async function rescheduleMyAppointment(req: AuthenticatedRequest, res: Re
   }
 }
 
+/**
+ * GET /api/my-appointments/reminders
+ * Sprint 3 Feature F-09: Automated In-App Reminders & Notices (Customer-only, BR-04 owner-scoped)
+ * 1. Upcoming active appointments (CONFIRMED or PENDING_REVIEW) within (now, now + 48h]
+ * 2. Recent status-change notices (CONFIRMED or CANCELLED_CONFLICT) updated within past 7 days
+ */
+export async function getMyAppointmentReminders(req: AuthenticatedRequest, res: Response): Promise<void> {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, error: 'Unauthorized: Authentication required' });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
+    const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+    const appointments = await prisma.appointment.findMany({
+      where: { customerId: req.user.id },
+      include: {
+        dentist: { select: { id: true, name: true, specialty: true } },
+        timeSlot: { select: { id: true, slotStart: true, slotEnd: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const reminders: Array<{
+      appointmentId: string;
+      appointmentCode: string;
+      type: 'UPCOMING_48H' | 'CANCELLED_CONFLICT' | 'CONFIRMED_NOTICE';
+      hoursUntilStart?: number;
+      slotStart?: string;
+      dentistName?: string;
+      serviceType?: string;
+      staffNotes?: string | null;
+      message: string;
+    }> = [];
+
+    let upcomingCount = 0;
+
+    for (const apt of appointments) {
+      // Defense-in-depth BR-04 isolation guard
+      if (apt.customerId !== req.user.id) continue;
+
+      const dentistName = apt.dentist?.name || 'ทันตแพทย์';
+      const slotStartMs = apt.timeSlot?.slotStart ? new Date(apt.timeSlot.slotStart).getTime() : null;
+      const updatedMs = apt.updatedAt ? new Date(apt.updatedAt).getTime() : 0;
+
+      const isActive =
+        apt.status === AppointmentStatus.CONFIRMED ||
+        apt.status === AppointmentStatus.PENDING_REVIEW;
+
+      if (isActive && slotStartMs !== null) {
+        const diffMs = slotStartMs - nowMs;
+        if (diffMs > 0 && diffMs <= FORTY_EIGHT_HOURS_MS) {
+          const hoursUntilStart = Math.max(1, Math.round(diffMs / (60 * 60 * 1000)));
+          upcomingCount += 1;
+          reminders.push({
+            appointmentId: apt.id,
+            appointmentCode: apt.appointmentCode,
+            type: 'UPCOMING_48H',
+            hoursUntilStart,
+            slotStart: new Date(slotStartMs).toISOString(),
+            dentistName,
+            serviceType: apt.serviceType,
+            message: `Upcoming dental visit with ${dentistName} in ${hoursUntilStart} hours`,
+          });
+          continue;
+        }
+      }
+
+      // Recent status-change notices within past 7 days
+      if (
+        apt.status === AppointmentStatus.CANCELLED_CONFLICT &&
+        updatedMs > 0 &&
+        nowMs - updatedMs <= SEVEN_DAYS_MS
+      ) {
+        reminders.push({
+          appointmentId: apt.id,
+          appointmentCode: apt.appointmentCode,
+          type: 'CANCELLED_CONFLICT',
+          slotStart: slotStartMs ? new Date(slotStartMs).toISOString() : undefined,
+          dentistName,
+          serviceType: apt.serviceType,
+          staffNotes: apt.staffNotes ?? null,
+          message: apt.staffNotes
+            ? `Appointment ${apt.appointmentCode} was cancelled by clinic: ${apt.staffNotes}`
+            : `Appointment ${apt.appointmentCode} was cancelled due to schedule conflict.`,
+        });
+      }
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        upcomingCount,
+        reminders,
+      },
+    });
+  } catch (error) {
+    console.error('Error in getMyAppointmentReminders:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Internal Server Error: Unable to fetch appointment reminders',
+    });
+  }
+}
+
