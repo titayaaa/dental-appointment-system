@@ -173,7 +173,7 @@ Every setting is externalized into environment variables; no real credentials ar
 | `GET /api/my-appointments` | No | **Yes (Own only)** | No |
 | `PATCH /api/my-appointments/:id/cancel` (`>= 24h`) | No | **Yes (Own only)** | No |
 | `PATCH /api/my-appointments/:id/reschedule` (`F-06`) | No | **Yes (Own only)** | No |
-| `GET /api/my-appointments/reminders` (`F-09`, Planned) | No | **Yes (Own only)** | No |
+| `GET /api/my-appointments/reminders` (`F-09`) | No | **Yes (Own only)** | No (`403`) |
 | `POST /api/admin/schedules` | No | No | **Yes** |
 | `GET /api/admin/schedules` | No | No | **Yes** |
 | `GET /api/admin/appointments` | No | No | **Yes (All)** |

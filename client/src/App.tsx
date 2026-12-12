@@ -15,8 +15,8 @@ export const CLINIC_OPTIONS: ClinicBrand[] = [
     id: 'smilesync',
     name: 'SmileSync คลินิกทันตกรรม',
     nameEn: 'SmileSync Dental Clinic',
-    tagline: 'คลินิกทันตกรรมสมัยใหม่ ดูแลรอยยิ้มอย่างอ่อนโยนและตรงเวลา · Cloud Release 2',
-    taglineEn: 'Contemporary Aesthetic Dentistry & Precision Scheduling · Cloud Release 2',
+    tagline: 'คลินิกทันตกรรมสมัยใหม่ ดูแลรอยยิ้มอย่างอ่อนโยนและตรงเวลา · Final Release v1.0',
+    taglineEn: 'Contemporary Aesthetic Dentistry & Precision Scheduling · Final Release v1.0',
     shortName: 'SS',
   },
 ];
@@ -181,7 +181,7 @@ export type Language = 'th' | 'en';
 export const I18N = {
   th: {
     clinicTitle: 'SmileSync คลินิกทันตกรรม',
-    tagline: 'คลินิกทันตกรรมสมัยใหม่ ดูแลรอยยิ้มอย่างอ่อนโยนและตรงเวลา · Cloud Release 2',
+    tagline: 'คลินิกทันตกรรมสมัยใหม่ ดูแลรอยยิ้มอย่างอ่อนโยนและตรงเวลา · Final Release v1.0',
     signInHeader: 'เข้าสู่ระบบบัญชี SmileSync',
     signInSub: 'ระบบนัดหมายออนไลน์และติดตามสถานะการรักษา (Release 2)',
     emailLabel: 'อีเมลบัญชีผู้ใช้',
@@ -328,7 +328,7 @@ export const I18N = {
   },
   en: {
     clinicTitle: 'SmileSync Dental Clinic',
-    tagline: 'Contemporary Aesthetic Dentistry & Precision Scheduling · Cloud Release 2',
+    tagline: 'Contemporary Aesthetic Dentistry & Precision Scheduling · Final Release v1.0',
     signInHeader: 'Sign in to SmileSync',
     signInSub: 'Online appointment scheduling and dental care tracking (Release 2)',
     emailLabel: 'Email Address',
@@ -1079,6 +1079,9 @@ export default function App() {
         err?.response?.data?.error ||
         err?.message ||
         (lang === 'th' ? 'ไม่สามารถเลื่อนนัดหมายได้ กรุณาลองใหม่อีกครั้ง' : 'Failed to reschedule appointment.');
+      if (err?.status === 409 || /409|conflict|no longer available/i.test(String(errMsg))) {
+        await loadRescheduleSlots(rescheduleDentist, rescheduleDate);
+      }
       setRescheduleError(errMsg);
     } finally {
       setSubmittingReschedule(false);
@@ -2797,12 +2800,26 @@ export default function App() {
                     <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '10px' }}>
                       {lang === 'th' ? 'แยกตามสถานะนัดหมาย' : 'Status Breakdown'}
                     </h3>
-                    {Object.entries(clinicAnalytics.statusBreakdown).map(([st, cnt]) => (
-                      <div key={st} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f1f5f9', fontSize: '13px' }}>
-                        <span><code>{st}</code></span>
-                        <strong>{cnt}</strong>
-                      </div>
-                    ))}
+                    {Object.entries(clinicAnalytics.statusBreakdown).map(([st, cnt]) => {
+                      const pct = clinicAnalytics.totalAppointments > 0
+                        ? Math.round((cnt / clinicAnalytics.totalAppointments) * 100)
+                        : 0;
+                      const barColor =
+                        st === 'CONFIRMED' || st === 'COMPLETED' ? '#16a34a' :
+                        st === 'PENDING_REVIEW' ? '#d97706' :
+                        '#dc2626';
+                      return (
+                        <div key={st} style={{ padding: '7px 0', borderBottom: '1px solid #f1f5f9', fontSize: '13px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                            <span><code>{st}</code></span>
+                            <strong>{cnt} ({pct}%)</strong>
+                          </div>
+                          <div style={{ height: '7px', borderRadius: '999px', background: '#f1f5f9', overflow: 'hidden' }}>
+                            <div style={{ width: `${pct}%`, height: '100%', background: barColor, borderRadius: '999px', transition: 'width 0.3s ease' }} />
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
 
                   <div style={{ padding: '14px 16px', borderRadius: '12px', border: '1px solid var(--border)', background: '#fff' }}>
@@ -2811,12 +2828,23 @@ export default function App() {
                     </h3>
                     {clinicAnalytics.topServices.length === 0 ? (
                       <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{lang === 'th' ? 'ยังไม่มีข้อมูลบริการ' : 'No service data yet'}</div>
-                    ) : clinicAnalytics.topServices.map((srv) => (
-                      <div key={srv.serviceType} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f1f5f9', fontSize: '13px' }}>
-                        <span>🦷 {srv.serviceType}</span>
-                        <strong>{srv.count} {lang === 'th' ? 'ครั้ง' : 'bookings'}</strong>
-                      </div>
-                    ))}
+                    ) : (() => {
+                      const maxCount = Math.max(1, ...clinicAnalytics.topServices.map((s) => s.count));
+                      return clinicAnalytics.topServices.map((srv) => {
+                        const pct = Math.round((srv.count / maxCount) * 100);
+                        return (
+                          <div key={srv.serviceType} style={{ padding: '7px 0', borderBottom: '1px solid #f1f5f9', fontSize: '13px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                              <span>🦷 {srv.serviceType}</span>
+                              <strong>{srv.count} {lang === 'th' ? 'ครั้ง' : 'bookings'}</strong>
+                            </div>
+                            <div style={{ height: '7px', borderRadius: '999px', background: '#f1f5f9', overflow: 'hidden' }}>
+                              <div style={{ width: `${pct}%`, height: '100%', background: 'var(--primary)', borderRadius: '999px', transition: 'width 0.3s ease' }} />
+                            </div>
+                          </div>
+                        );
+                      });
+                    })()}
                   </div>
                 </div>
               </div>
