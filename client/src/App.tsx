@@ -1129,39 +1129,75 @@ export default function App() {
     );
   }
 
+  // Cute Smiling Cartoon Tooth-with-Braces Mascot (SVG Sticker)
+  const renderToothBracesMascot = (size = 78) => (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 120 120"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ filter: 'drop-shadow(0 6px 12px rgba(20, 184, 166, 0.22))' }}
+      aria-label="SmileSync Cute Tooth Mascot"
+    >
+      {/* Sparkles */}
+      <path d="M18 28L21 20L24 28L32 31L24 34L21 42L18 34L10 31L18 28Z" fill="#FDE047" />
+      <path d="M98 20L100 14L102 20L108 22L102 24L100 30L98 24L92 22L98 20Z" fill="#F472B6" />
+      <circle cx="102" cy="78" r="4" fill="#5EEAD4" />
+      <circle cx="16" cy="72" r="3.5" fill="#F9A8D4" />
+      {/* Cute Rounded Tooth Body */}
+      <path
+        d="M34 26C43 20 53 26 60 28C67 26 77 20 86 26C97 33 98 52 93 67C89 79 86 98 76 100C68 102 65 86 60 86C55 86 52 102 44 100C34 98 31 79 27 67C22 52 23 33 34 26Z"
+        fill="#FFFFFF"
+        stroke="#0D9488"
+        strokeWidth="4"
+        strokeLinejoin="round"
+      />
+      {/* Soft highlight */}
+      <path d="M36 37C39 33 44 31 48 32" stroke="#CCFBF1" strokeWidth="4" strokeLinecap="round" />
+      {/* Kawaii Eyes */}
+      <circle cx="46" cy="50" r="4.5" fill="#134E4A" />
+      <circle cx="44.5" cy="48.5" r="1.5" fill="#FFFFFF" />
+      <circle cx="74" cy="50" r="4.5" fill="#134E4A" />
+      <circle cx="72.5" cy="48.5" r="1.5" fill="#FFFFFF" />
+      {/* Rosy Pastel Pink Cheeks */}
+      <ellipse cx="36" cy="57" rx="5.5" ry="3.2" fill="#FBCFE8" />
+      <ellipse cx="84" cy="57" rx="5.5" ry="3.2" fill="#FBCFE8" />
+      {/* Happy Smile with Cute Braces! */}
+      <path d="M47 64C52 72 68 72 73 64" stroke="#0D9488" strokeWidth="3.2" strokeLinecap="round" />
+      {/* Braces Archwire */}
+      <path d="M31 63C47 68 73 68 89 63" stroke="#94A3B8" strokeWidth="2.4" strokeLinecap="round" />
+      {/* Pastel Turquoise & Pink Brackets */}
+      <rect x="40" y="61" width="8" height="7" rx="2.2" fill="#2DD4BF" stroke="#0F766E" strokeWidth="1.5" />
+      <rect x="56" y="63" width="8" height="7" rx="2.2" fill="#F472B6" stroke="#BE185D" strokeWidth="1.5" />
+      <rect x="72" y="61" width="8" height="7" rx="2.2" fill="#2DD4BF" stroke="#0F766E" strokeWidth="1.5" />
+    </svg>
+  );
+
   // If not logged in, show Login Screen
   if (!currentUser) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
-        <div style={{ maxWidth: '440px', width: '100%' }}>
+      <div className="login-cartoon-bg">
+        <div style={{ maxWidth: '450px', width: '100%' }}>
           {/* Language pill above login */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '14px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
             {renderLanguageSwitcher()}
           </div>
 
-          <div className="card" style={{ padding: '36px 32px' }}>
-            <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '14px',
-                background: 'linear-gradient(135deg, var(--accent-pink) 0%, var(--primary) 100%)',
-                color: '#fff',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 700,
-                fontSize: '18px',
-                letterSpacing: '-0.5px',
-                marginBottom: '14px',
-                boxShadow: '0 4px 14px rgba(31, 78, 61, 0.2)'
-              }}>
-                {selectedClinic.shortName}
+          <div className="sticker-login-card">
+            <div style={{ textAlign: 'center', marginBottom: '22px' }}>
+              <div className="ribbon-sign">
+                <span>✨</span>
+                <span>SmileSync</span>
+                <span>✨</span>
               </div>
-              <h1 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text-main)', letterSpacing: '-0.4px' }}>
+              <div style={{ display: 'flex', justifyContent: 'center', margin: '4px 0 8px' }}>
+                {renderToothBracesMascot(86)}
+              </div>
+              <h1 style={{ fontSize: '21px', fontWeight: 800, color: 'var(--text-main)', letterSpacing: '-0.3px' }}>
                 {lang === 'th' ? selectedClinic.name : selectedClinic.nameEn}
               </h1>
-              <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '6px', lineHeight: '1.4' }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: '12.5px', marginTop: '4px', lineHeight: '1.45' }}>
                 {lang === 'th' ? selectedClinic.tagline : selectedClinic.taglineEn}
               </p>
             </div>
@@ -1246,38 +1282,35 @@ export default function App() {
     <div>
       {/* Top Navbar */}
       <header style={{
-        background: 'rgba(255, 255, 255, 0.92)',
+        background: 'rgba(255, 255, 255, 0.90)',
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',
-        borderBottom: '1px solid rgba(227, 237, 230, 0.85)',
-        padding: '14px 24px',
+        borderBottom: '2px solid #d5f5f2',
+        padding: '12px 24px',
         position: 'sticky',
         top: 0,
         zIndex: 100,
-        boxShadow: '0 4px 20px rgba(20, 48, 36, 0.03)'
+        boxShadow: '0 6px 22px rgba(20, 184, 166, 0.08)'
       }}>
         <div style={{ maxWidth: '1140px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '13px',
-              background: 'linear-gradient(135deg, var(--accent-pink) 0%, var(--primary) 100%)',
-              color: '#fff',
+              width: '48px',
+              height: '48px',
+              borderRadius: '18px',
+              background: 'linear-gradient(135deg, #e6fffa 0%, #fff0f6 100%)',
+              border: '2px solid #99f6e4',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontWeight: 800,
-              fontSize: '17px',
-              letterSpacing: '-0.3px',
-              boxShadow: '0 4px 14px rgba(23, 77, 57, 0.22)'
+              boxShadow: '0 4px 14px rgba(20, 184, 166, 0.18)'
             }}>
-              {selectedClinic.shortName}
+              {renderToothBracesMascot(40)}
             </div>
             <div>
-              <div style={{ fontWeight: 800, fontSize: '17.5px', color: 'var(--text-main)', letterSpacing: '-0.4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div style={{ fontWeight: 800, fontSize: '17.5px', color: 'var(--text-main)', letterSpacing: '-0.3px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 {lang === 'th' ? selectedClinic.name : selectedClinic.nameEn}
-                <span style={{ fontSize: '11px', background: 'var(--pink-light)', color: 'var(--pink-text)', padding: '1px 7px', borderRadius: '6px', fontWeight: 700, border: '1px solid var(--pink-border)' }}>Studio</span>
+                <span style={{ fontSize: '11px', background: 'linear-gradient(90deg, #e6fffa, #fff0f6)', color: 'var(--pink-text)', padding: '2px 9px', borderRadius: '999px', fontWeight: 700, border: '1.5px solid var(--pink-border)' }}>🦷 v1.0</span>
               </div>
               <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                 {lang === 'th' ? selectedClinic.tagline : selectedClinic.taglineEn}
@@ -1303,16 +1336,16 @@ export default function App() {
 
       {/* Main Container */}
       <main className="container">
-        {/* Navigation Tabs - Modern Segmented Control */}
+        {/* Navigation Tabs - Cute Turquoise-Pink Pill Control */}
         <div style={{
           display: 'inline-flex',
-          background: '#ebf3ee',
-          padding: '5px',
-          borderRadius: '14px',
-          gap: '4px',
+          background: 'linear-gradient(90deg, #e6fffa 0%, #fff0f6 100%)',
+          padding: '6px',
+          borderRadius: '20px',
+          gap: '6px',
           marginBottom: '26px',
-          border: '1px solid #d5e6dc',
-          boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.03)',
+          border: '2px solid #99f6e4',
+          boxShadow: '0 6px 18px rgba(20, 184, 166, 0.10)',
           flexWrap: 'wrap'
         }}>
           {currentUser.role === 'STAFF' ? (
