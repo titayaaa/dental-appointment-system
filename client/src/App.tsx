@@ -15,8 +15,8 @@ export const CLINIC_OPTIONS: ClinicBrand[] = [
     id: 'smilesync',
     name: 'SmileSync คลินิกทันตกรรม',
     nameEn: 'SmileSync Dental Clinic',
-    tagline: 'คลินิกทันตกรรมสมัยใหม่ ดูแลรอยยิ้มอย่างอ่อนโยนและตรงเวลา · Cloud Release 2',
-    taglineEn: 'Contemporary Aesthetic Dentistry & Precision Scheduling · Cloud Release 2',
+    tagline: 'คลินิกทันตกรรมสมัยใหม่ ดูแลรอยยิ้มอย่างอ่อนโยนและตรงเวลา · Final Release v1.0',
+    taglineEn: 'Contemporary Aesthetic Dentistry & Precision Scheduling · Final Release v1.0',
     shortName: 'SS',
   },
 ];
@@ -181,9 +181,9 @@ export type Language = 'th' | 'en';
 export const I18N = {
   th: {
     clinicTitle: 'SmileSync คลินิกทันตกรรม',
-    tagline: 'คลินิกทันตกรรมสมัยใหม่ ดูแลรอยยิ้มอย่างอ่อนโยนและตรงเวลา · Cloud Release 2',
+    tagline: 'คลินิกทันตกรรมสมัยใหม่ ดูแลรอยยิ้มอย่างอ่อนโยนและตรงเวลา · Final Release v1.0',
     signInHeader: 'เข้าสู่ระบบบัญชี SmileSync',
-    signInSub: 'ระบบนัดหมายออนไลน์และติดตามสถานะการรักษา (Release 2)',
+    signInSub: 'ระบบนัดหมายออนไลน์และติดตามสถานะการรักษา (v1.0)',
     emailLabel: 'อีเมลบัญชีผู้ใช้',
     passwordLabel: 'รหัสผ่าน',
     signInBtn: 'เข้าสู่ระบบ',
@@ -328,9 +328,9 @@ export const I18N = {
   },
   en: {
     clinicTitle: 'SmileSync Dental Clinic',
-    tagline: 'Contemporary Aesthetic Dentistry & Precision Scheduling · Cloud Release 2',
+    tagline: 'Contemporary Aesthetic Dentistry & Precision Scheduling · Final Release v1.0',
     signInHeader: 'Sign in to SmileSync',
-    signInSub: 'Online appointment scheduling and dental care tracking (Release 2)',
+    signInSub: 'Online appointment scheduling and dental care tracking (v1.0)',
     emailLabel: 'Email Address',
     passwordLabel: 'Password',
     signInBtn: 'Sign In',
@@ -653,6 +653,21 @@ export default function App() {
   const [dentistSearchQuery, setDentistSearchQuery] = useState<string>('');
   const [dentistSlotCounts, setDentistSlotCounts] = useState<Record<string, number>>({});
 
+  // Sprint 3 F-09: Automated In-App Reminders & Notices (Customer-only)
+  const [calendarWeekOffset, setCalendarWeekOffset] = useState<number>(0);
+  const [myReminders, setMyReminders] = useState<{
+    appointmentId: string;
+    appointmentCode: string;
+    type: 'UPCOMING_48H' | 'CANCELLED_CONFLICT' | 'CONFIRMED_NOTICE';
+    hoursUntilStart?: number;
+    slotStart?: string;
+    dentistName?: string;
+    serviceType?: string;
+    staffNotes?: string | null;
+    message: string;
+  }[]>([]);
+  const [dismissedReminderIds, setDismissedReminderIds] = useState<string[]>([]);
+
   // Sprint 3 F-08: Staff Clinic Analytics state
   const [clinicAnalytics, setClinicAnalytics] = useState<{
     totalAppointments: number;
@@ -768,6 +783,12 @@ export default function App() {
       const res = await api.getMyAppointments();
       // DEF-03: Always update state even if empty array returned
       setMyAppointments(res.data || []);
+      try {
+        const remRes = await api.getMyReminders();
+        setMyReminders(remRes.data?.reminders || []);
+      } catch {
+        // Non-blocking if reminders endpoint unavailable
+      }
     } catch {
       // Keep existing client state if server is offline
     } finally {
@@ -932,6 +953,8 @@ export default function App() {
       setCurrentUser(null);
       // DEF-03: Clear all appointment & schedule state on logout to prevent cross-user leak
       setMyAppointments([]);
+      setMyReminders([]);
+      setDismissedReminderIds([]);
       setAdminAppointments([]);
       setAdminSchedules([]);
       setSlots([]);
@@ -1057,6 +1080,9 @@ export default function App() {
         err?.response?.data?.error ||
         err?.message ||
         (lang === 'th' ? 'ไม่สามารถเลื่อนนัดหมายได้ กรุณาลองใหม่อีกครั้ง' : 'Failed to reschedule appointment.');
+      if (err?.status === 409 || /409|conflict|no longer available/i.test(String(errMsg))) {
+        await loadRescheduleSlots(rescheduleDentist, rescheduleDate);
+      }
       setRescheduleError(errMsg);
     } finally {
       setSubmittingReschedule(false);
@@ -1104,39 +1130,75 @@ export default function App() {
     );
   }
 
+  // Cute Smiling Cartoon Tooth-with-Braces Mascot (SVG Sticker)
+  const renderToothBracesMascot = (size = 78) => (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 120 120"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      style={{ filter: 'drop-shadow(0 6px 12px rgba(20, 184, 166, 0.22))' }}
+      aria-label="SmileSync Cute Tooth Mascot"
+    >
+      {/* Sparkles */}
+      <path d="M18 28L21 20L24 28L32 31L24 34L21 42L18 34L10 31L18 28Z" fill="#FDE047" />
+      <path d="M98 20L100 14L102 20L108 22L102 24L100 30L98 24L92 22L98 20Z" fill="#F472B6" />
+      <circle cx="102" cy="78" r="4" fill="#5EEAD4" />
+      <circle cx="16" cy="72" r="3.5" fill="#F9A8D4" />
+      {/* Cute Rounded Tooth Body */}
+      <path
+        d="M34 26C43 20 53 26 60 28C67 26 77 20 86 26C97 33 98 52 93 67C89 79 86 98 76 100C68 102 65 86 60 86C55 86 52 102 44 100C34 98 31 79 27 67C22 52 23 33 34 26Z"
+        fill="#FFFFFF"
+        stroke="#0D9488"
+        strokeWidth="4"
+        strokeLinejoin="round"
+      />
+      {/* Soft highlight */}
+      <path d="M36 37C39 33 44 31 48 32" stroke="#CCFBF1" strokeWidth="4" strokeLinecap="round" />
+      {/* Kawaii Eyes */}
+      <circle cx="46" cy="50" r="4.5" fill="#134E4A" />
+      <circle cx="44.5" cy="48.5" r="1.5" fill="#FFFFFF" />
+      <circle cx="74" cy="50" r="4.5" fill="#134E4A" />
+      <circle cx="72.5" cy="48.5" r="1.5" fill="#FFFFFF" />
+      {/* Rosy Pastel Pink Cheeks */}
+      <ellipse cx="36" cy="57" rx="5.5" ry="3.2" fill="#FBCFE8" />
+      <ellipse cx="84" cy="57" rx="5.5" ry="3.2" fill="#FBCFE8" />
+      {/* Happy Smile with Cute Braces! */}
+      <path d="M47 64C52 72 68 72 73 64" stroke="#0D9488" strokeWidth="3.2" strokeLinecap="round" />
+      {/* Braces Archwire */}
+      <path d="M31 63C47 68 73 68 89 63" stroke="#94A3B8" strokeWidth="2.4" strokeLinecap="round" />
+      {/* Pastel Turquoise & Pink Brackets */}
+      <rect x="40" y="61" width="8" height="7" rx="2.2" fill="#2DD4BF" stroke="#0F766E" strokeWidth="1.5" />
+      <rect x="56" y="63" width="8" height="7" rx="2.2" fill="#F472B6" stroke="#BE185D" strokeWidth="1.5" />
+      <rect x="72" y="61" width="8" height="7" rx="2.2" fill="#2DD4BF" stroke="#0F766E" strokeWidth="1.5" />
+    </svg>
+  );
+
   // If not logged in, show Login Screen
   if (!currentUser) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
-        <div style={{ maxWidth: '440px', width: '100%' }}>
+      <div className="login-cartoon-bg">
+        <div style={{ maxWidth: '450px', width: '100%' }}>
           {/* Language pill above login */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '14px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' }}>
             {renderLanguageSwitcher()}
           </div>
 
-          <div className="card" style={{ padding: '36px 32px' }}>
-            <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '14px',
-                background: 'linear-gradient(135deg, var(--accent-pink) 0%, var(--primary) 100%)',
-                color: '#fff',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 700,
-                fontSize: '18px',
-                letterSpacing: '-0.5px',
-                marginBottom: '14px',
-                boxShadow: '0 4px 14px rgba(31, 78, 61, 0.2)'
-              }}>
-                {selectedClinic.shortName}
+          <div className="sticker-login-card">
+            <div style={{ textAlign: 'center', marginBottom: '22px' }}>
+              <div className="ribbon-sign">
+                <span>✨</span>
+                <span>SmileSync</span>
+                <span>✨</span>
               </div>
-              <h1 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text-main)', letterSpacing: '-0.4px' }}>
+              <div style={{ display: 'flex', justifyContent: 'center', margin: '4px 0 8px' }}>
+                {renderToothBracesMascot(86)}
+              </div>
+              <h1 style={{ fontSize: '21px', fontWeight: 800, color: 'var(--text-main)', letterSpacing: '-0.3px' }}>
                 {lang === 'th' ? selectedClinic.name : selectedClinic.nameEn}
               </h1>
-              <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '6px', lineHeight: '1.4' }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: '12.5px', marginTop: '4px', lineHeight: '1.45' }}>
                 {lang === 'th' ? selectedClinic.tagline : selectedClinic.taglineEn}
               </p>
             </div>
@@ -1221,38 +1283,35 @@ export default function App() {
     <div>
       {/* Top Navbar */}
       <header style={{
-        background: 'rgba(255, 255, 255, 0.92)',
+        background: 'rgba(255, 255, 255, 0.90)',
         backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',
-        borderBottom: '1px solid rgba(227, 237, 230, 0.85)',
-        padding: '14px 24px',
+        borderBottom: '2px solid #d5f5f2',
+        padding: '12px 24px',
         position: 'sticky',
         top: 0,
         zIndex: 100,
-        boxShadow: '0 4px 20px rgba(20, 48, 36, 0.03)'
+        boxShadow: '0 6px 22px rgba(20, 184, 166, 0.08)'
       }}>
         <div style={{ maxWidth: '1140px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '13px',
-              background: 'linear-gradient(135deg, var(--accent-pink) 0%, var(--primary) 100%)',
-              color: '#fff',
+              width: '48px',
+              height: '48px',
+              borderRadius: '18px',
+              background: 'linear-gradient(135deg, #e6fffa 0%, #fff0f6 100%)',
+              border: '2px solid #99f6e4',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontWeight: 800,
-              fontSize: '17px',
-              letterSpacing: '-0.3px',
-              boxShadow: '0 4px 14px rgba(23, 77, 57, 0.22)'
+              boxShadow: '0 4px 14px rgba(20, 184, 166, 0.18)'
             }}>
-              {selectedClinic.shortName}
+              {renderToothBracesMascot(40)}
             </div>
             <div>
-              <div style={{ fontWeight: 800, fontSize: '17.5px', color: 'var(--text-main)', letterSpacing: '-0.4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div style={{ fontWeight: 800, fontSize: '17.5px', color: 'var(--text-main)', letterSpacing: '-0.3px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 {lang === 'th' ? selectedClinic.name : selectedClinic.nameEn}
-                <span style={{ fontSize: '11px', background: 'var(--pink-light)', color: 'var(--pink-text)', padding: '1px 7px', borderRadius: '6px', fontWeight: 700, border: '1px solid var(--pink-border)' }}>Studio</span>
+                <span style={{ fontSize: '11px', background: 'linear-gradient(90deg, #e6fffa, #fff0f6)', color: 'var(--pink-text)', padding: '2px 9px', borderRadius: '999px', fontWeight: 700, border: '1.5px solid var(--pink-border)' }}>🦷 v1.0</span>
               </div>
               <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                 {lang === 'th' ? selectedClinic.tagline : selectedClinic.taglineEn}
@@ -1278,16 +1337,16 @@ export default function App() {
 
       {/* Main Container */}
       <main className="container">
-        {/* Navigation Tabs - Modern Segmented Control */}
+        {/* Navigation Tabs - Cute Turquoise-Pink Pill Control */}
         <div style={{
           display: 'inline-flex',
-          background: '#ebf3ee',
-          padding: '5px',
-          borderRadius: '14px',
-          gap: '4px',
+          background: 'linear-gradient(90deg, #e6fffa 0%, #fff0f6 100%)',
+          padding: '6px',
+          borderRadius: '20px',
+          gap: '6px',
           marginBottom: '26px',
-          border: '1px solid #d5e6dc',
-          boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.03)',
+          border: '2px solid #99f6e4',
+          boxShadow: '0 6px 18px rgba(20, 184, 166, 0.10)',
           flexWrap: 'wrap'
         }}>
           {currentUser.role === 'STAFF' ? (
@@ -1421,6 +1480,73 @@ export default function App() {
             </>
           )}
         </div>
+
+        {/* Sprint 3 F-09: Automated In-App Reminders & Notices (Customer-Only) */}
+        {currentUser.role === 'CUSTOMER' && myReminders.filter(r => !dismissedReminderIds.includes(r.appointmentId)).length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px' }} data-testid="f09-reminders-banner">
+            {myReminders
+              .filter(r => !dismissedReminderIds.includes(r.appointmentId))
+              .map(rem => {
+                const isConflict = rem.type === 'CANCELLED_CONFLICT';
+                return (
+                  <div
+                    key={rem.appointmentId}
+                    style={{
+                      background: isConflict ? '#fef2f2' : '#fffbeb',
+                      border: `1px solid ${isConflict ? '#fecaca' : '#fde68a'}`,
+                      color: isConflict ? '#991b1b' : '#92400e',
+                      padding: '14px 18px',
+                      borderRadius: '14px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '12px',
+                      boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
+                    }}
+                  >
+                    <div style={{ flex: 1, minWidth: '240px' }}>
+                      <div style={{ fontWeight: 700, fontSize: '14px', marginBottom: '3px' }}>
+                        {isConflict
+                          ? (lang === 'th' ? `⚠️ แจ้งเตือนจากคลินิก (${rem.appointmentCode})` : `⚠️ Clinic Notice (${rem.appointmentCode})`)
+                          : (lang === 'th'
+                              ? `🔔 แจ้งเตือนนัดหมายใกล้ถึงในอีก ${rem.hoursUntilStart ?? ''} ชม. (${rem.appointmentCode})`
+                              : `🔔 Upcoming Visit in ${rem.hoursUntilStart ?? ''}h (${rem.appointmentCode})`)}
+                      </div>
+                      <div style={{ fontSize: '13.5px', opacity: 0.95 }}>
+                        {isConflict
+                          ? (rem.staffNotes
+                              ? (lang === 'th' ? `นัดหมายถูกยกเลิกเนื่องจากตารางเวลา: ${rem.staffNotes}` : `Cancelled by clinic: ${rem.staffNotes}`)
+                              : (lang === 'th' ? 'นัดหมายถูกยกเลิกเนื่องจากตารางเวลาคลินิก กรุณาจองรอบใหม่' : rem.message))
+                          : (lang === 'th'
+                              ? `${rem.dentistName || ''} • ${rem.serviceType || ''}${rem.slotStart ? ` (${new Date(rem.slotStart).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })})` : ''}`
+                              : rem.message)}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      {isConflict && (
+                        <button
+                          className="btn btn-primary"
+                          style={{ padding: '6px 12px', fontSize: '12.5px' }}
+                          onClick={() => setCurrentView('booking')}
+                        >
+                          {lang === 'th' ? 'จองคิวใหม่' : 'Book New Slot'}
+                        </button>
+                      )}
+                      <button
+                        className="btn btn-secondary"
+                        style={{ padding: '5px 10px', fontSize: '12px' }}
+                        onClick={() => setDismissedReminderIds(prev => [...prev, rem.appointmentId])}
+                        aria-label="Dismiss reminder"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        )}
 
         {/* Success Alert */}
         {successCode && (
@@ -2338,12 +2464,49 @@ export default function App() {
               {loadingAdminSchedules ? (
                 <div style={{ textAlign: 'center', padding: '30px' }}>{t.loadingRosters}</div>
               ) : plannerViewMode === 'calendar' ? (
-                /* CALENDAR STRIP & DAILY TIMELINE MATRIX */
+                /* CALENDAR STRIP & DAILY TIMELINE MATRIX (1-Month Browsable) */
                 <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-muted)' }}>
+                      {lang === 'th'
+                        ? `ช่วงสัปดาห์ที่ ${calendarWeekOffset + 1} / 5 (ดูคิวล่วงหน้าได้ 1 เดือน)`
+                        : `Week ${calendarWeekOffset + 1} of 5 (Browse up to 1 month ahead)`}
+                    </span>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ padding: '5px 12px', fontSize: '12px' }}
+                        disabled={calendarWeekOffset === 0}
+                        onClick={() => setCalendarWeekOffset(w => Math.max(0, w - 1))}
+                      >
+                        ◀ {lang === 'th' ? 'สัปดาห์ก่อน' : 'Prev Week'}
+                      </button>
+                      {calendarWeekOffset > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          style={{ padding: '5px 12px', fontSize: '12px' }}
+                          onClick={() => setCalendarWeekOffset(0)}
+                        >
+                          {lang === 'th' ? 'สัปดาห์นี้' : 'This Week'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ padding: '5px 12px', fontSize: '12px' }}
+                        disabled={calendarWeekOffset >= 4}
+                        onClick={() => setCalendarWeekOffset(w => Math.min(4, w + 1))}
+                      >
+                        {lang === 'th' ? 'สัปดาห์ถัดไป' : 'Next Week'} ▶
+                      </button>
+                    </div>
+                  </div>
                   {/* 7-Day Calendar Strip */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px', marginBottom: '20px' }}>
                     {Array.from({ length: 7 }, (_, i) => {
-                      const d = new Date(Date.now() + i * 86400000);
+                      const d = new Date(Date.now() + (calendarWeekOffset * 7 + i) * 86400000);
                       const dStr = toLocalDateStr(d);
                       const dayName = d.toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-US', { weekday: 'short', timeZone: 'Asia/Bangkok' });
                       const dayNum = d.toLocaleDateString(lang === 'th' ? 'th-TH' : 'en-US', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' });
@@ -2708,12 +2871,26 @@ export default function App() {
                     <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '10px' }}>
                       {lang === 'th' ? 'แยกตามสถานะนัดหมาย' : 'Status Breakdown'}
                     </h3>
-                    {Object.entries(clinicAnalytics.statusBreakdown).map(([st, cnt]) => (
-                      <div key={st} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f1f5f9', fontSize: '13px' }}>
-                        <span><code>{st}</code></span>
-                        <strong>{cnt}</strong>
-                      </div>
-                    ))}
+                    {Object.entries(clinicAnalytics.statusBreakdown).map(([st, cnt]) => {
+                      const pct = clinicAnalytics.totalAppointments > 0
+                        ? Math.round((cnt / clinicAnalytics.totalAppointments) * 100)
+                        : 0;
+                      const barColor =
+                        st === 'CONFIRMED' || st === 'COMPLETED' ? '#16a34a' :
+                        st === 'PENDING_REVIEW' ? '#d97706' :
+                        '#dc2626';
+                      return (
+                        <div key={st} style={{ padding: '7px 0', borderBottom: '1px solid #f1f5f9', fontSize: '13px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                            <span><code>{st}</code></span>
+                            <strong>{cnt} ({pct}%)</strong>
+                          </div>
+                          <div style={{ height: '7px', borderRadius: '999px', background: '#f1f5f9', overflow: 'hidden' }}>
+                            <div style={{ width: `${pct}%`, height: '100%', background: barColor, borderRadius: '999px', transition: 'width 0.3s ease' }} />
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
 
                   <div style={{ padding: '14px 16px', borderRadius: '12px', border: '1px solid var(--border)', background: '#fff' }}>
@@ -2722,12 +2899,23 @@ export default function App() {
                     </h3>
                     {clinicAnalytics.topServices.length === 0 ? (
                       <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{lang === 'th' ? 'ยังไม่มีข้อมูลบริการ' : 'No service data yet'}</div>
-                    ) : clinicAnalytics.topServices.map((srv) => (
-                      <div key={srv.serviceType} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f1f5f9', fontSize: '13px' }}>
-                        <span>🦷 {srv.serviceType}</span>
-                        <strong>{srv.count} {lang === 'th' ? 'ครั้ง' : 'bookings'}</strong>
-                      </div>
-                    ))}
+                    ) : (() => {
+                      const maxCount = Math.max(1, ...clinicAnalytics.topServices.map((s) => s.count));
+                      return clinicAnalytics.topServices.map((srv) => {
+                        const pct = Math.round((srv.count / maxCount) * 100);
+                        return (
+                          <div key={srv.serviceType} style={{ padding: '7px 0', borderBottom: '1px solid #f1f5f9', fontSize: '13px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                              <span>🦷 {srv.serviceType}</span>
+                              <strong>{srv.count} {lang === 'th' ? 'ครั้ง' : 'bookings'}</strong>
+                            </div>
+                            <div style={{ height: '7px', borderRadius: '999px', background: '#f1f5f9', overflow: 'hidden' }}>
+                              <div style={{ width: `${pct}%`, height: '100%', background: 'var(--primary)', borderRadius: '999px', transition: 'width 0.3s ease' }} />
+                            </div>
+                          </div>
+                        );
+                      });
+                    })()}
                   </div>
                 </div>
               </div>

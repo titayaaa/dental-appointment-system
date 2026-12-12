@@ -60,12 +60,13 @@ describe('Lab 6 Independent UAT Regression Tests (DEF-02, DEF-06, DEF-08)', () =
         isActive: true,
       } as any);
 
+      const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
       vi.spyOn(prisma.dentistSchedule, 'findFirst').mockResolvedValue({
         id: 'existing-sched-1',
         dentistId: mockDentistId,
-        workDate: new Date('2026-12-10T00:00:00.000Z'),
-        startTime: new Date('2026-12-10T09:00:00.000Z'),
-        endTime: new Date('2026-12-10T12:00:00.000Z'),
+        workDate: new Date(`${futureDate}T00:00:00.000Z`),
+        startTime: new Date(`${futureDate}T09:00:00.000Z`),
+        endTime: new Date(`${futureDate}T12:00:00.000Z`),
         status: ScheduleStatus.ACTIVE,
       } as any);
 
@@ -76,7 +77,7 @@ describe('Lab 6 Independent UAT Regression Tests (DEF-02, DEF-06, DEF-08)', () =
         .set('Authorization', `Bearer ${staffToken}`)
         .send({
           dentistId: mockDentistId,
-          workDate: '2026-12-10',
+          workDate: futureDate,
           startTime: '09:00',
           endTime: '12:00',
         });

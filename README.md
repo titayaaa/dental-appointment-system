@@ -1,6 +1,6 @@
 # SmileSync – Dental Clinic Appointment & Scheduling System
 
-> **CPE 334 Introduction to Software Engineering (Semester 1/2026) — Project Deliverable 2 & Lab 7 Release Candidate**  
+> **CPE 334 Introduction to Software Engineering (Semester 1/2026) — Final Project Delivery (`v1.0.0`)**  
 > **Live Cloud Run URL:** https://s719900af-4d7hbszvwq-as.a.run.app (`/api/health`, `/api/ready`)  
 > **Team Members (กลุ่มครีมสุ — Section 1):**  
 > - **ฑิตญา ผ่องสกุล (`67070505201`, `@titayaaa`)** — Staff Domain, Specs & Frontend Lead  
@@ -17,9 +17,10 @@
 - **Sprint 2 Complete (`F-06` & `F-07`, Issues `#51` & `#52`, Deliverable 2 Part B):**
   - **`F-06` Appointment Rescheduling Flow:** Atomic `PATCH /api/my-appointments/:id/reschedule` swapping old slot → `AVAILABLE` and new slot → `BOOKED` while preserving `appointmentCode`, plus Customer Reschedule Modal.
   - **`F-07` Dentist Specialty Filtering & Profiles:** `GET /api/dentists?specialty=&search=` with live `availableSlotCount`, `meta.specialties`, specialty filter pills, and clickable Doctor Profile cards.
-- **Sprint 3 Progress (`F-08` Implemented & `F-09` Contracted, Issues `#53` & `#54`, Deliverable 2 Part C):**
-  - **`F-08` Clinic Appointment Analytics Dashboard (Implemented & Tested):** Staff-only `GET /api/admin/analytics` (`403` for `CUSTOMER`) + Staff Analytics Dashboard tab displaying total appointments, status breakdown, cancellation rate %, slot utilization %, and top services.
-  - **`F-09` Automated In-App Reminders & Notices (Contract Complete — Planned for Final Delivery 13 Dec 2026):** Full contract & STS specified in `docs/sprints/sprint-3/feature-f09.md` and `sts-f09.md`.
+- **Sprint 3 Complete (`F-08` & `F-09`, Issues `#53`, `#54`, `#63`, Final Delivery `v1.0.0`):**
+  - **`F-08` Clinic Appointment Analytics Dashboard:** Staff-only `GET /api/admin/analytics` (`403` for `CUSTOMER`) + Staff Analytics Dashboard tab with visual CSS progress bars displaying total appointments, status breakdown, cancellation rate %, slot utilization %, and top services.
+  - **`F-09` Automated In-App Reminders & Notices:** Owner-scoped `GET /api/my-appointments/reminders` (`401`/`403`/`BR-04`) surfacing upcoming visits within 48h and recent `CANCELLED_CONFLICT` notices in a dismissible Customer banner (`PR #64`).
+- **Automated CI Quality Gates:** `73` backend Vitest tests (`cd server && npm test`) + `6` frontend guard tests (`cd client && npm test`) + zero-error TypeScript/Vite production builds + unified 3-stage Docker verification.
 
 ---
 
