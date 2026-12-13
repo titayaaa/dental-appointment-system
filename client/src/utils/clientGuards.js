@@ -18,6 +18,27 @@ export function isWithinCancellationCutoff(slotStart, nowMs = Date.now()) {
   return startMs - nowMs < CANCELLATION_CUTOFF_MS;
 }
 
+export function getAppointmentActionState(slotStart, nowMs = Date.now()) {
+  if (!slotStart) return 'ACTIONABLE';
+  const startMs = new Date(slotStart).getTime();
+  if (isNaN(startMs)) return 'ACTIONABLE';
+  const diffMs = startMs - nowMs;
+  if (diffMs <= 0) return 'PAST';
+  if (diffMs < CANCELLATION_CUTOFF_MS) return 'WITHIN_24H';
+  return 'ACTIONABLE';
+}
+
+export function getLoginErrorMessage(status, lang = 'th') {
+  if (typeof status === 'number' && status >= 500) {
+    return lang === 'th'
+      ? 'ระบบหรือฐานข้อมูลขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง'
+      : 'Server or database temporarily unavailable. Please try again.';
+  }
+  return lang === 'th'
+    ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง'
+    : 'Invalid email or password. Please try again.';
+}
+
 export function shouldRefreshRescheduleOnError(status, message) {
   return status === 409 || /409|conflict|no longer available/i.test(String(message || ''));
 }
