@@ -237,12 +237,17 @@ export async function bookAppointment(req: AuthenticatedRequest, res: Response):
       return;
     }
 
-    // BR-03: Check active booking quota (max 2 active appointments)
+    // BR-03: Check active booking quota (max 2 upcoming active appointments; exclude past slots)
     const activeBookingsCount = await prisma.appointment.count({
       where: {
         customerId: req.user.id,
         status: {
           in: [AppointmentStatus.PENDING_REVIEW, AppointmentStatus.CONFIRMED],
+        },
+        timeSlot: {
+          slotStart: {
+            gte: now,
+          },
         },
       },
     });

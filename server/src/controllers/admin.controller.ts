@@ -292,10 +292,13 @@ export async function updateAppointmentStatus(req: AuthenticatedRequest, res: Re
     const { id } = req.params;
     const { status, staffNotes } = req.body;
 
-    if (!status || ![AppointmentStatus.CONFIRMED, AppointmentStatus.CANCELLED_CONFLICT].includes(status)) {
+    if (
+      !status ||
+      ![AppointmentStatus.CONFIRMED, AppointmentStatus.CANCELLED_CONFLICT, AppointmentStatus.COMPLETED].includes(status)
+    ) {
       res.status(400).json({
         success: false,
-        error: 'Bad Request: status must be either CONFIRMED or CANCELLED_CONFLICT',
+        error: 'Bad Request: status must be either CONFIRMED or CANCELLED_CONFLICT (or COMPLETED)',
       });
       return;
     }
@@ -362,6 +365,34 @@ export async function updateAppointmentStatus(req: AuthenticatedRequest, res: Re
         data: {
           appointment: updatedAppointment,
           message: 'Appointment marked as CANCELLED_CONFLICT and time slot released back to AVAILABLE',
+        },
+      });
+      return;
+    }
+
+    // Handle COMPLETED transition (only from CONFIRMED)
+    if (status === AppointmentStatus.COMPLETED) {
+      if (appointment.status !== AppointmentStatus.CONFIRMED) {
+        res.status(400).json({
+          success: false,
+          error: 'Bad Request: Only CONFIRMED appointments can be marked as COMPLETED',
+        });
+        return;
+      }
+
+      const completedAppointment = await prisma.appointment.update({
+        where: { id },
+        data: {
+          status: AppointmentStatus.COMPLETED,
+          staffNotes: cleanNotes || appointment.staffNotes,
+        },
+      });
+
+      res.status(200).json({
+        success: true,
+        data: {
+          appointment: completedAppointment,
+          message: 'Appointment marked as COMPLETED',
         },
       });
       return;

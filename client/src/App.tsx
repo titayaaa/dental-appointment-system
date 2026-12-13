@@ -743,9 +743,9 @@ export default function App() {
     }
   }, [currentUser, selectedDentist, selectedDate, adminSchedules]);
 
-  // Fetch appointments when switching to my-appointments
+  // Fetch appointments when switching to my-appointments (CUSTOMER only — prevents Staff 403 console noise)
   useEffect(() => {
-    if (currentUser && currentView === 'my-appointments') {
+    if (currentUser && currentUser.role === 'CUSTOMER' && currentView === 'my-appointments') {
       loadMyAppointments();
     }
   }, [currentUser, currentView]);
@@ -849,6 +849,21 @@ export default function App() {
     }
   };
 
+  const handleCompleteAppointment = async (id: string) => {
+    setUpdatingStatusId(id);
+    try {
+      await api.updateAppointmentStatus(id, { status: 'COMPLETED' });
+      setAdminAppointments(prev => prev.map(a => a.id === id ? { ...a, status: 'COMPLETED' } : a));
+      setMyAppointments(prev => prev.map(a => a.id === id ? { ...a, status: 'COMPLETED' } : a));
+      await loadAdminAppointments();
+    } catch (err: any) {
+      const errMsg = err?.response?.data?.error || err?.message || (lang === 'th' ? 'ไม่สามารถบันทึกสถานะเสร็จสิ้นได้ กรุณาลองใหม่อีกครั้ง' : 'Failed to mark appointment completed. Please try again.');
+      alert(errMsg);
+    } finally {
+      setUpdatingStatusId(null);
+    }
+  };
+
   const handleRejectAppointment = async () => {
     if (!rejectModalApt) return;
     if (!staffRejectNotes.trim()) {
@@ -935,9 +950,21 @@ export default function App() {
       const res = await api.login(targetEmail, targetPassword);
       setCurrentUser(res.user);
     } catch (err: any) {
-      // DEF-01: Remove mock login fallback and show real 401 error banner
+      // DEF-01 & v1.0.1: Distinguish 5xx server/DB errors from 401 invalid credentials
       authStorage.clearToken();
-      setAuthError(err?.response?.data?.error || (lang === 'th' ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง' : 'Invalid email or password. Please try again.'));
+      const status = err?.status;
+      if (typeof status === 'number' && status >= 500) {
+        setAuthError(
+          lang === 'th'
+            ? 'ระบบหรือฐานข้อมูลขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง'
+            : 'Server or database temporarily unavailable. Please try again.'
+        );
+      } else {
+        setAuthError(
+          err?.response?.data?.error ||
+            (lang === 'th' ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง' : 'Invalid email or password. Please try again.')
+        );
+      }
     } finally {
       setAuthLoading(false);
     }
@@ -951,6 +978,9 @@ export default function App() {
     } finally {
       authStorage.clearToken();
       setCurrentUser(null);
+      setCurrentView('services');
+      setEmail('');
+      setPassword('');
       // DEF-03: Clear all appointment & schedule state on logout to prevent cross-user leak
       setMyAppointments([]);
       setMyReminders([]);
@@ -2048,11 +2078,12 @@ export default function App() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   {myAppointments.map((apt) => {
                     const statusBadgeClass =
-                      apt.status === 'CONFIRMED' ? 'badge-confirmed' :
+                      apt.status === 'CONFIRMED' || apt.status === 'COMPLETED' ? 'badge-confirmed' :
                       apt.status === 'PENDING_REVIEW' ? 'badge-pending' : 'badge-cancelled';
 
                     const statusText =
                       apt.status === 'CONFIRMED' ? t.statusConfirmed :
+                      apt.status === 'COMPLETED' ? (lang === 'th' ? 'เข้ารับบริการเสร็จสิ้น' : 'Completed') :
                       apt.status === 'PENDING_REVIEW' ? t.statusPending :
                       apt.status === 'CANCELLED_CONFLICT' ? t.statusConflict : t.statusCancelledCust;
 
@@ -2101,23 +2132,55 @@ export default function App() {
                         </div>
 
                         {canCancel && (() => {
-                          const withinCutoff = apt.timeSlot?.slotStart
-                            ? new Date(apt.timeSlot.slotStart).getTime() - Date.now() < 24 * 60 * 60 * 1000
-                            : false;
+                          const startMs = apt.timeSlot?.slotStart ? new Date(apt.timeSlot.slotStart).getTime() : NaN;
+                          const diffMs = isNaN(startMs) ? Number.POSITIVE_INFINITY : startMs - Date.now();
+                          const isPast = diffMs <= 0;
+                          const withinCutoff = !isPast && diffMs < 24 * 60 * 60 * 1000;
+
+                          if (isPast) {
+                            return (
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+                                <span
+                                  style={{
+                                    fontSize: '12px',
+                                    color: 'var(--text-muted)',
+                                    background: '#f1f5f9',
+                                    border: '1px solid var(--border)',
+                                    padding: '5px 10px',
+                                    borderRadius: '8px',
+                                    fontWeight: 500,
+                                  }}
+                                >
+                                  {lang === 'th' ? 'ผ่านเวลานัดหมายแล้ว' : 'Appointment time has passed'}
+                                </span>
+                              </div>
+                            );
+                          }
+
                           return withinCutoff ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
-                              <button
-                                className="btn btn-secondary"
-                                disabled
-                                style={{ fontSize: '12.5px', opacity: 0.55, cursor: 'not-allowed' }}
-                                title={lang === 'th' ? 'ต้องยกเลิกล่วงหน้าอย่างน้อย 24 ชั่วโมง' : 'Requires >= 24h advance notice'}
-                              >
-                                {t.cancelApptBtn}
-                              </button>
-                              <span style={{ fontSize: '11.5px', color: 'var(--danger)', maxWidth: '210px', textAlign: 'right' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
+                              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                                <button
+                                  className="btn btn-secondary"
+                                  disabled
+                                  style={{ fontSize: '12.5px', opacity: 0.55, cursor: 'not-allowed' }}
+                                  title={lang === 'th' ? 'ต้องเลื่อนนัดล่วงหน้าอย่างน้อย 24 ชั่วโมง' : 'Requires >= 24h advance notice'}
+                                >
+                                  {lang === 'th' ? 'เลื่อนนัดหมาย' : 'Reschedule'}
+                                </button>
+                                <button
+                                  className="btn btn-secondary"
+                                  disabled
+                                  style={{ fontSize: '12.5px', opacity: 0.55, cursor: 'not-allowed' }}
+                                  title={lang === 'th' ? 'ต้องยกเลิกล่วงหน้าอย่างน้อย 24 ชั่วโมง' : 'Requires >= 24h advance notice'}
+                                >
+                                  {t.cancelApptBtn}
+                                </button>
+                              </div>
+                              <span style={{ fontSize: '11.5px', color: 'var(--danger)', maxWidth: '260px', textAlign: 'right' }}>
                                 {lang === 'th'
-                                  ? 'ยกเลิกเองไม่ได้ภายใน 24 ชม. กรุณาติดต่อคลินิก'
-                                  : 'Within 24h cutoff — please contact clinic staff'}
+                                  ? 'ไม่สามารถเลื่อนนัดหรือยกเลิกเองได้ภายใน 24 ชม. กรุณาติดต่อคลินิก'
+                                  : 'Cannot reschedule or cancel within 24h — please contact clinic staff'}
                               </span>
                             </div>
                           ) : (
@@ -2266,11 +2329,12 @@ export default function App() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   {displayedAdminAppointments.map((apt) => {
                     const statusBadgeClass =
-                      apt.status === 'CONFIRMED' ? 'badge-confirmed' :
+                      apt.status === 'CONFIRMED' || apt.status === 'COMPLETED' ? 'badge-confirmed' :
                       apt.status === 'PENDING_REVIEW' ? 'badge-pending' : 'badge-cancelled';
 
                     const statusText =
                       apt.status === 'CONFIRMED' ? t.statusConfirmed :
+                      apt.status === 'COMPLETED' ? (lang === 'th' ? 'เข้ารับบริการเสร็จสิ้น' : 'Completed') :
                       apt.status === 'PENDING_REVIEW' ? t.statusPending :
                       apt.status === 'CANCELLED_CONFLICT' ? t.statusConflict : t.statusCancelledCust;
 
@@ -2326,6 +2390,18 @@ export default function App() {
                                   disabled={updatingStatusId === apt.id}
                                 >
                                   {updatingStatusId === apt.id ? t.savingReject : t.confirmBtn}
+                                </button>
+                              )}
+                              {apt.status === 'CONFIRMED' && (
+                                <button
+                                  className="btn btn-secondary"
+                                  style={{ fontSize: '12.5px', padding: '6px 14px', color: '#15803d', borderColor: '#86efac', background: '#f0fdf4' }}
+                                  onClick={() => handleCompleteAppointment(apt.id)}
+                                  disabled={updatingStatusId === apt.id}
+                                >
+                                  {updatingStatusId === apt.id
+                                    ? t.savingReject
+                                    : (lang === 'th' ? 'เสร็จสิ้นการตรวจ' : 'Mark Completed')}
                                 </button>
                               )}
                               <button

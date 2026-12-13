@@ -168,7 +168,7 @@ export const api = {
     const queryString = params.toString() ? `?${params.toString()}` : '';
     return request<{ success: boolean; data: (Appointment & { customer?: { fullName: string; email: string; phoneNumber?: string } })[] }>(`/api/admin/appointments${queryString}`);
   },
-  updateAppointmentStatus: async (id: string, payload: { status: 'CONFIRMED' | 'CANCELLED_CONFLICT'; staffNotes?: string }) => {
+  updateAppointmentStatus: async (id: string, payload: { status: 'CONFIRMED' | 'CANCELLED_CONFLICT' | 'COMPLETED'; staffNotes?: string }) => {
     return request<{ success: boolean; data: { appointment: Appointment; message: string } }>(`/api/admin/appointments/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
