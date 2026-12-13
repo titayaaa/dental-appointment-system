@@ -6,9 +6,11 @@ import { fileURLToPath } from 'node:url';
 import {
   toLocalDateStr,
   isWithinCancellationCutoff,
+  getAppointmentActionState,
   shouldRefreshRescheduleOnError,
   computeBarPercent,
   filterVisibleReminders,
+  getLoginErrorMessage,
 } from '../src/utils/clientGuards.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -60,5 +62,27 @@ describe('SmileSync Frontend Automated Guard & UI Regression Tests (Closes Lab 7
     assert.match(appSource, /setClinicAnalytics\(null\)/);
     assert.match(appSource, /setSuccessCode\(null\)/);
     assert.match(appSource, /Final Release v1\.0/);
+  });
+
+  it('TEST-FE-07 (v1.0.1 UAT-2.1 / UAT-04b): getAppointmentActionState separates PAST, WITHIN_24H, and ACTIONABLE', () => {
+    const now = Date.UTC(2026, 11, 13, 12, 0, 0);
+    const pastSlot = new Date(now - 60 * 60 * 1000).toISOString();
+    const in12h = new Date(now + 12 * 60 * 60 * 1000).toISOString();
+    const in30h = new Date(now + 30 * 60 * 60 * 1000).toISOString();
+
+    assert.equal(getAppointmentActionState(pastSlot, now), 'PAST');
+    assert.equal(getAppointmentActionState(in12h, now), 'WITHIN_24H');
+    assert.equal(getAppointmentActionState(in30h, now), 'ACTIONABLE');
+    assert.match(appSource, /ไม่สามารถเลื่อนนัดหรือยกเลิกเองได้ภายใน 24 ชม\./);
+    assert.match(appSource, /ผ่านเวลานัดหมายแล้ว/);
+  });
+
+  it('TEST-FE-08 (v1.0.1 UAT-2.3 & Login 5xx): clears login form on logout, guards staff my-appointments, and distinguishes 5xx vs 401', () => {
+    assert.equal(getLoginErrorMessage(500, 'th'), 'ระบบหรือฐานข้อมูลขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง');
+    assert.equal(getLoginErrorMessage(503, 'en'), 'Server or database temporarily unavailable. Please try again.');
+    assert.equal(getLoginErrorMessage(401, 'th'), 'อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง');
+    assert.match(appSource, /setEmail\(''\)/);
+    assert.match(appSource, /setPassword\(''\)/);
+    assert.match(appSource, /currentUser\.role === 'CUSTOMER' && currentView === 'my-appointments'/);
   });
 });
